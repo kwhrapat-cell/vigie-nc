@@ -102,6 +102,7 @@ export const LEGENDE = {
       "Le nombre de signalements ne prouve rien à lui seul : plusieurs téléphones anonymes peuvent venir d'une même personne. C'est pour ça qu'il n'y a jamais de « Confirmé » au nombre.",
       "Une erreur (mauvais type, mauvais endroit) se corrige avec « C'est terminé », puis un nouveau signalement.",
       "Une info vue ailleurs (Facebook…) reste « Relayé » tant que personne ne l'a signalée sur place. Seule une source officielle (mairie, province, pompiers…) la passe en « Vérifié ».",
+      "Une commune partenaire peut aussi publier elle-même un point : il apparaît directement « Vérifié », avec son nom. Seule la commune ou l'équipe Vigie NC le retire.",
       "Une photo ou un texte déplacé peut être signalé : il est masqué par la modération.",
       "Tant qu'elle n'est pas vérifiée, une info reste celle d'usagers : elle peut se tromper, regarde par toi-même.",
     ],

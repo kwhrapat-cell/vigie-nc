@@ -105,7 +105,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   trop_de_notifications:
     "3 annonces sont déjà parties en notification ces dernières 24 h : publie celle-ci sans notification.",
   annonce_introuvable: "Cette annonce n'existe plus.",
-  hors_perimetre: "Ce signalement est en dehors de ta commune : tu ne peux pas le modérer.",
+  hors_perimetre: "C'est en dehors de ta commune : tu ne peux ni publier ni modérer à cet endroit.",
+  lieu_manquant: "Écris le nom du lieu (route, radier, quartier…).",
+  duree_invalide: "Choisis une durée entre 1 heure et 7 jours.",
+  trop_de_publications: "50 points publiés ces dernières 24 h : c'est le maximum. Réessaie plus tard.",
+  non_verifie: "Seuls les points « Vérifié » se prolongent ici.",
   reserve_equipe: "Réservé à l'équipe Vigie NC.",
   chantier_type_invalide: "Seuls les travaux peuvent avoir une date de fin.",
   chantier_date_invalide: "Choisis une date de fin entre aujourd'hui et dans 6 mois.",
@@ -693,6 +697,115 @@ export async function modChantier(code: string, reportId: string, source: string
     p_source: source,
     p_fin: fin,
   });
+}
+
+// ---------------------------------------------------------------------
+// Vigie NC Pro (écran /pro) : une commune publie elle-même un point
+// officiel, « Vérifié · <commune> », le prolonge ou le retire. Code du
+// modérateur obligatoire ; la base choisit la source d'un agent de commune.
+// Voir moderation_publier_officiel dans le SQL.
+// ---------------------------------------------------------------------
+
+export interface ProNouveauPoint {
+  type: Exclude<ReportType, "sos">;
+  lat: number;
+  lng: number;
+  lieu: string;
+  description: string | null;
+  /** 1 à 168 ; ignoré avec une date de fin */
+  dureeH: number | null;
+  /** AAAA-MM-JJ, travaux seulement */
+  fin: string | null;
+  prevenir: boolean;
+  /** Équipe Vigie NC seulement (un agent de commune : nom de sa commune) */
+  source: string | null;
+}
+
+export interface ProPublie {
+  id: string;
+  resultat: "cree" | "verifie_existant";
+  source: string;
+  expiresAt: string;
+}
+
+export async function proPublier(code: string, p: ProNouveauPoint): Promise<ProPublie> {
+  const out = await liveRpc<{ id: string; resultat: ProPublie["resultat"]; source: string; expires_at: string }>(
+    "moderation_publier_officiel",
+    {
+      p_code: code,
+      p_type: p.type,
+      p_lat: p.lat,
+      p_lng: p.lng,
+      p_lieu: p.lieu,
+      p_description: p.description,
+      p_duree_h: p.fin ? null : p.dureeH,
+      p_fin: p.fin,
+      p_prevenir: p.prevenir,
+      p_source: p.source,
+    },
+  );
+  return { id: out.id, resultat: out.resultat, source: out.source, expiresAt: out.expires_at };
+}
+
+export interface ProPublication {
+  id: string;
+  type: ReportType;
+  lieu: string | null;
+  description: string | null;
+  source: string;
+  createdAt: string;
+  expiresAt: string;
+  finAnnoncee: string | null;
+  lat: number;
+  lng: number;
+  actif: boolean;
+  confirmations: number;
+  infirmations: number;
+  /** true : mis sur la carte depuis l'Espace Pro ; false : signalement d'habitant vérifié */
+  publie: boolean;
+}
+
+interface ProPublicationRow {
+  id: string;
+  type: ReportType;
+  lieu: string | null;
+  description: string | null;
+  source_officielle: string;
+  created_at: string;
+  expires_at: string;
+  fin_annoncee: string | null;
+  lat: number;
+  lng: number;
+  actif: boolean;
+  confirmations: number;
+  infirmations: number;
+  publie: boolean;
+}
+
+/** Points « Vérifié » de la commune (toute la Calédonie pour l'équipe), en cours ou finis depuis moins de 24 h. */
+export async function proPublications(code: string): Promise<ProPublication[]> {
+  const rows = await liveRpc<ProPublicationRow[] | null>("moderation_publications", { p_code: code });
+  return (rows ?? []).map((r) => ({
+    id: r.id,
+    type: r.type,
+    lieu: r.lieu,
+    description: r.description,
+    source: r.source_officielle,
+    createdAt: r.created_at,
+    expiresAt: r.expires_at,
+    finAnnoncee: r.fin_annoncee ?? null,
+    lat: r.lat,
+    lng: r.lng,
+    actif: r.actif,
+    confirmations: r.confirmations,
+    infirmations: r.infirmations,
+    publie: r.publie,
+  }));
+}
+
+/** Prolonger un point « Vérifié » (pas un chantier) de 1 à 168 heures à partir de maintenant. */
+export async function proProlonger(code: string, reportId: string, heures: number): Promise<void> {
+  await liveRpc("moderation_prolonger", { p_code: code, p_report_id: reportId, p_duree_h: heures });
 }
 
 // ---------------------------------------------------------------------

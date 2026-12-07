@@ -16,18 +16,22 @@ const PIN_SVG = `<svg class="pick-pin" viewBox="0 0 34 44" aria-hidden="true">
  * Petite carte de l'étape « Localisation » : repère rouge déplaçable
  * (glisser, ou toucher la carte) et point bleu de la position GPS.
  * Avec `radiusM` (écran Alertes), un cercle montre la zone couverte.
+ * Avec `cadre` (Espace Pro, commune), la carte s'ouvre sur ce cercle,
+ * tracé en pointillés, tant qu'aucun point n'est placé.
  */
 export function PositionPicker({
   value,
   gps,
   onChange,
   radiusM,
+  cadre,
   label = "Position du signalement",
 }: {
   value: LatLng | null;
   gps: (LatLng & { accuracy: number }) | null;
   onChange: (p: LatLng) => void;
   radiusM?: number;
+  cadre?: { centre: LatLng; rayonM: number } | null;
   label?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -42,6 +46,9 @@ export function PositionPicker({
   const [ready, setReady] = useState(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // Lu une seule fois, à l'ouverture de la carte
+  const cadreRef = useRef(cadre);
+  cadreRef.current = cadre;
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +63,20 @@ export function PositionPicker({
         L.control.zoom({ position: "bottomright", zoomInTitle: "Zoomer", zoomOutTitle: "Dézoomer" }).addTo(map);
       }
       map.fitBounds(NC_BOUNDS, { padding: [8, 8] });
+      const c = cadreRef.current;
+      if (c) {
+        const centre = L.latLng(c.centre.lat, c.centre.lng);
+        L.circle(centre, {
+          radius: c.rayonM,
+          color: "#22B8B0",
+          weight: 1.5,
+          opacity: 0.7,
+          dashArray: "6 6",
+          fill: false,
+          interactive: false,
+        }).addTo(map);
+        map.fitBounds(centre.toBounds(c.rayonM * 2), { padding: [8, 8] });
+      }
       // Même fond que celui choisi sur la carte d'accueil
       // (avec ses secours et, sans réseau, la carte téléchargée)
       debrancherRef.current = poserFond(L, map, containerRef.current, readMapStyle());

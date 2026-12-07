@@ -6,7 +6,8 @@
 -- alertes pendant le trajet, avant le départ, « tout est calme », fin
 -- d'alerte du trajet et de la zone, itinéraire, mémoire des inondations),
 -- historique de la modération (effacer un essai), appareils de l'équipe,
--- périmètre d'une commune (agent, annonces de la commune).
+-- périmètre d'une commune (agent, annonces de la commune), Vigie NC Pro
+-- (point officiel publié par une commune).
 -- À lancer APRÈS schema.sql. Chaque essai qui échoue arrête tout avec un
 -- message « Ex échec : … ». Rien n'est envoyé : l'adresse d'envoi des
 -- alertes est retirée pendant l'essai.
@@ -1495,6 +1496,196 @@ begin
   end if;
   perform set_config('request.jwt.claims', '', true);
 
-  raise notice 'ESSAIS OK (47)';
+  -- E48 : Vigie NC Pro — une commune publie elle-même un point officiel
+  -- (« Vérifié · <commune> ») : seulement dans son périmètre, source choisie
+  -- par la base, pas de doublon avec un signalement d'habitant, durée ou date
+  -- de fin, sans alerte si demandé, les votes ne le retirent pas, la commune
+  -- le prolonge ou le retire, 50 par jour, droits.
+  declare
+    code_pro constant text := 'code-essai-pro-commune-000000';
+    code_pro_eq constant text := 'code-essai-pro-equipe-0000000';
+    -- Koné ; 0,0018° de latitude ≈ 200 m, 0,2° ≈ 22 km
+    plat constant double precision := -21.0600;
+    plng constant double precision := 164.8600;
+    v_cit uuid := gen_random_uuid();
+    v_cit2 uuid := gen_random_uuid();
+    v_coupee uuid;
+    v_chantier_pro uuid;
+    v_inond_cit uuid;
+    v_equipe_pro uuid;
+  begin
+    perform vigie_ajouter_perimetre('essai-pro', 'Commune pro d''essai', plat, plng, 10);
+    perform vigie_ajouter_agent('Essai pro agent', code_pro, 'essai-pro');
+    perform vigie_ajouter_moderateur('Essai pro equipe', code_pro_eq);
+
+    begin
+      perform moderation_publier_officiel('mauvais-code-0000000000', 'route_coupee', plat, plng, 'Essai');
+      raise exception 'E48 échec : publication sans bon code';
+    exception when others then
+      if sqlerrm not like '%code_invalide%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_publier_officiel(code_pro, 'route_coupee', plat + 0.2, plng, 'Essai dehors');
+      raise exception 'E48 échec : publication hors du périmètre acceptée';
+    exception when others then
+      if sqlerrm not like '%hors_perimetre%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_publier_officiel(code_pro, 'route_coupee', plat, plng, '  ');
+      raise exception 'E48 échec : publication sans lieu acceptée';
+    exception when others then
+      if sqlerrm not like '%lieu_manquant%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_publier_officiel(code_pro, 'route_coupee', plat, plng, 'Essai', null, 200);
+      raise exception 'E48 échec : durée de 200 h acceptée';
+    exception when others then
+      if sqlerrm not like '%duree_invalide%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_publier_officiel(code_pro, 'route_coupee', plat, plng, 'Essai', null, 24, vigie_jour_local() + 5);
+      raise exception 'E48 échec : date de fin pour une route coupée acceptée';
+    exception when others then
+      if sqlerrm not like '%chantier_type_invalide%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_publier_officiel(code_pro, 'sos', plat, plng, 'Essai');
+      raise exception 'E48 échec : SOS publié';
+    exception when others then
+      if sqlerrm not like '%type_invalide%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+
+    -- Route coupée sans alerte : « Vérifié · Commune pro d'essai », 24 h
+    v_r := moderation_publier_officiel(code_pro, 'route_coupee', plat, plng, 'Radier d''essai',
+                                       'Radier fermé (essai).', 24, null, false, 'Source inventée');
+    v_coupee := (v_r->>'id')::uuid;
+    if v_r->>'resultat' is distinct from 'cree' or v_r->>'source' is distinct from 'Commune pro d''essai' then
+      raise exception 'E48 échec : publication %', v_r;
+    end if;
+    if (select source_officielle from reports where id = v_coupee) is distinct from 'Commune pro d''essai'
+       or (select expires_at from reports where id = v_coupee) <> now() + interval '24 hours'
+       or (select notifie_at from reports where id = v_coupee) is null
+       or exists (select 1 from report_authors where report_id = v_coupee) then
+      raise exception 'E48 échec : point officiel mal enregistré';
+    end if;
+    if not exists (select 1 from moderation_journal
+                   where moderateur = 'Essai pro agent' and action = 'publier' and report_id = v_coupee
+                     and detail like '%sans alerte%') then
+      raise exception 'E48 échec : publication absente du journal';
+    end if;
+
+    -- Une habitante a déjà signalé l'inondation : pas de doublon, elle devient « Vérifié »
+    perform set_config('request.jwt.claims', json_build_object('sub', v_cit, 'role', 'authenticated')::text, true);
+    v_r := creer_signalement_v3('inondation', plat + 0.02, plng, null, 'Eau sur la route (essai pro)', null, 'Essai pro');
+    v_inond_cit := (v_r->>'id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    v_r := moderation_publier_officiel(code_pro, 'inondation', plat + 0.0218, plng, 'Radier d''essai 2');
+    if v_r->>'resultat' is distinct from 'verifie_existant' or (v_r->>'id')::uuid <> v_inond_cit then
+      raise exception 'E48 échec : doublon au lieu de vérifier le signalement %', v_r;
+    end if;
+    if (select source_officielle from reports where id = v_inond_cit) is distinct from 'Commune pro d''essai'
+       or (select description from reports where id = v_inond_cit) is distinct from 'Eau sur la route (essai pro)'
+       or (select expires_at from reports where id = v_inond_cit) < now() + interval '24 hours' then
+      raise exception 'E48 échec : signalement de l''habitante mal vérifié';
+    end if;
+
+    -- Travaux avec date de fin : sur la carte jusqu'au soir de ce jour (Nouméa)
+    v_r := moderation_publier_officiel(code_pro, 'travaux', plat - 0.03, plng, 'Chantier d''essai',
+                                       null, null, vigie_jour_local() + 30);
+    v_chantier_pro := (v_r->>'id')::uuid;
+    if (select fin_annoncee from reports where id = v_chantier_pro) <> vigie_jour_local() + 30
+       or (select expires_at from reports where id = v_chantier_pro)
+          <> ((vigie_jour_local() + 31)::timestamp at time zone 'Pacific/Noumea') then
+      raise exception 'E48 échec : chantier publié %', v_r;
+    end if;
+
+    -- L'équipe écrit sa source ; sans source : refusé
+    begin
+      perform moderation_publier_officiel(code_pro_eq, 'danger', lat0, lng0, 'Essai équipe');
+      raise exception 'E48 échec : équipe sans source acceptée';
+    exception when others then
+      if sqlerrm not like '%source_manquante%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    v_r := moderation_publier_officiel(code_pro_eq, 'danger', lat0 - 0.2, lng0, 'Essai équipe',
+                                       null, 6, null, false, 'Réseau routier (essai)');
+    v_equipe_pro := (v_r->>'id')::uuid;
+    if v_r->>'source' is distinct from 'Réseau routier (essai)' then
+      raise exception 'E48 échec : source de l''équipe %', v_r;
+    end if;
+
+    -- Listes : la commune voit les siens, pas ceux d'ailleurs
+    v_r := moderation_publications(code_pro);
+    if not (v_r @> jsonb_build_array(jsonb_build_object('id', v_coupee, 'publie', true, 'actif', true)))
+       or not (v_r @> jsonb_build_array(jsonb_build_object('id', v_inond_cit, 'publie', true)))
+       or not (v_r @> jsonb_build_array(jsonb_build_object('id', v_chantier_pro)))
+       or v_r @> jsonb_build_array(jsonb_build_object('id', v_equipe_pro)) then
+      raise exception 'E48 échec : publications de la commune %', v_r;
+    end if;
+    if not (moderation_publications(code_pro_eq) @> jsonb_build_array(jsonb_build_object('id', v_equipe_pro))) then
+      raise exception 'E48 échec : l''équipe ne voit pas ses publications';
+    end if;
+
+    -- Les votes ne retirent pas un point officiel
+    perform set_config('request.jwt.claims', json_build_object('sub', v_cit2, 'role', 'authenticated')::text, true);
+    v_r := voter_signalement_v3(v_coupee, 'termine', plat, plng);
+    if v_r->>'resultat' is distinct from 'verifie' or (v_r->>'resolu')::boolean then
+      raise exception 'E48 échec : point officiel retiré par un vote %', v_r;
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- Prolonger : la commune, dans son périmètre, pas les chantiers
+    perform moderation_prolonger(code_pro, v_coupee, 48);
+    if (select expires_at from reports where id = v_coupee) <> now() + interval '48 hours' then
+      raise exception 'E48 échec : prolongation';
+    end if;
+    begin
+      perform moderation_prolonger(code_pro, v_chantier_pro, 48);
+      raise exception 'E48 échec : chantier prolongé à l''heure';
+    exception when others then
+      if sqlerrm not like '%chantier_type_invalide%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_prolonger(code_pro, v_equipe_pro, 48);
+      raise exception 'E48 échec : prolongation hors du périmètre';
+    exception when others then
+      if sqlerrm not like '%hors_perimetre%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+    begin
+      perform moderation_prolonger(code_pro, v_coupee, 0);
+      raise exception 'E48 échec : prolongation de 0 h';
+    exception when others then
+      if sqlerrm not like '%duree_invalide%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+
+    -- Retirer (action déjà connue de la modération)
+    perform moderation_action(code_pro, v_coupee, 'retirer');
+    if (select resolved_at from reports where id = v_coupee) is null then
+      raise exception 'E48 échec : point officiel non retiré';
+    end if;
+
+    -- 50 publications par jour et par modérateur
+    insert into moderation_journal (moderateur, action, detail)
+    select 'Essai pro agent', 'publier', 'remplissage' from generate_series(1, vigie_pro_publications_max_jour());
+    begin
+      perform moderation_publier_officiel(code_pro, 'danger', plat, plng + 0.01, 'Essai de trop');
+      raise exception 'E48 échec : 51e publication du jour acceptée';
+    exception when others then
+      if sqlerrm not like '%trop_de_publications%' then raise exception 'E48 échec : %', sqlerrm; end if;
+    end;
+
+    if not has_function_privilege('anon', 'moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text)', 'execute')
+       or not has_function_privilege('anon', 'moderation_publications(text)', 'execute')
+       or not has_function_privilege('anon', 'moderation_prolonger(text, uuid, int)', 'execute')
+       or has_function_privilege('anon', 'vigie_pro_publications_max_jour()', 'execute') then
+      raise exception 'E48 échec : droits de l''Espace Pro';
+    end if;
+
+    delete from reports where id in (v_coupee, v_inond_cit, v_chantier_pro, v_equipe_pro);
+    delete from moderation_journal where moderateur in ('Essai pro agent', 'Essai pro equipe');
+    delete from moderateurs where nom in ('Essai pro agent', 'Essai pro equipe');
+    delete from perimetres where id = 'essai-pro';
+  end;
+
+  raise notice 'ESSAIS OK (48)';
 end
 $essais$;
