@@ -1,6 +1,7 @@
 "use client";
 
 import { FilesetResolver, FaceDetector } from "@mediapipe/tasks-vision";
+import { pixelateRegion } from "./photo-outils";
 
 // Outil de floutage (MediaPipe) : le runtime WASM et les modèles sont
 // servis par Vigie NC (public/mediapipe/<version>/, préparés à la
@@ -64,29 +65,6 @@ function getDetectors(): Promise<FaceDetector[]> {
     });
   }
   return detectorsPromise;
-}
-
-function pixelateRegion(
-  ctx: CanvasRenderingContext2D,
-  source: HTMLCanvasElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-) {
-  // Floutage par pixellisation : on réduit la zone à quelques pixels puis
-  // on la ré-agrandit sans lissage — irréversible, contrairement à un flou
-  // gaussien léger qui peut parfois être partiellement inversé.
-  const scale = 0.06;
-  const small = document.createElement("canvas");
-  small.width = Math.max(1, Math.floor(w * scale));
-  small.height = Math.max(1, Math.floor(h * scale));
-  const sctx = small.getContext("2d");
-  if (!sctx) return;
-  sctx.drawImage(source, x, y, w, h, 0, 0, small.width, small.height);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(small, 0, 0, small.width, small.height, x, y, w, h);
-  ctx.imageSmoothingEnabled = true;
 }
 
 export interface PreparedPhoto {

@@ -17,8 +17,10 @@ import {
   createReport,
   CreateResult,
   errorMessage,
+  fetchAnalysePhoto,
   uploadReportPhoto,
 } from "@/lib/reports-api";
+import { AnalysePhoto, PHRASE_PROPOSITION } from "@/lib/analyse-photo";
 import {
   ajouterEnAttente,
   avecDelai,
@@ -42,11 +44,15 @@ import {
   SIGNALABLE_TYPES,
 } from "@/lib/types";
 
-// Deux étapes seulement : le type, puis « Publier » (position trouvée toute
-// seule, à ajuster sur la carte si besoin ; photo et texte en option).
-// L'étape 3 est l'écran « Merci ».
-type Step = 1 | 2 | 3;
-const STEP_NAMES: Record<1 | 2, string> = { 1: "Que se passe-t-il ?", 2: "Vérifie et publie" };
+// Photo d'abord (décision de Patrice du 07/12/2026) : étape 0 = la photo
+// (appareil photo ou galerie, ou « Signaler sans photo ») ; l'IA propose le
+// type (« On dirait une inondation. C'est bien ça ? ») et floute les
+// personnes et les plaques. Puis le type (si l'IA n'a rien proposé ou si la
+// personne dit non), puis « Publier » (position trouvée toute seule, à
+// ajuster sur la carte si besoin). Sans réseau ou si l'IA échoue : choix du
+// type à la main, sans attendre. L'étape 3 est l'écran « Merci ».
+type Step = 0 | 1 | 2 | 3;
+const STEP_NAMES: Record<0 | 1 | 2, string> = { 0: "Prends une photo", 1: "Que se passe-t-il ?", 2: "Vérifie et publie" };
 
 // On peut décaler le repère, mais pas signaler à l'autre bout de l'île :
 // le signalement doit venir de quelqu'un qui est (ou vient d'être) sur place.
@@ -84,7 +90,7 @@ const RESULT_TEXT: Record<CreateResult, { title: string; text: string }> = {
 export default function SignalerPage() {
   const router = useRouter();
   const { status: geoStatus, error: geoError, locate } = useGeolocation();
-  const [step, setStep] = useState<Step>(1);
+  const [step, setStep] = useState<Step>(0);
   const [type, setType] = useState<Exclude<ReportType, "sos"> | null>(null);
 
   const [gps, setGps] = useState<GeoPosition | null>(null);
@@ -96,6 +102,14 @@ export default function SignalerPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [facesBlurred, setFacesBlurred] = useState(0);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+  // Analyse de la photo par l'IA : en cours, proposition à confirmer, zones floutées.
+  const [analyseEnCours, setAnalyseEnCours] = useState(false);
+  const [proposition, setProposition] = useState<AnalysePhoto | null>(null);
+  const [zonesFloutees, setZonesFloutees] = useState(0);
+  // Mot d'explication sur l'écran du type quand l'IA n'a rien proposé.
+  const [noteType, setNoteType] = useState<string | null>(null);
+  // Une nouvelle photo (ou « Retirer ») rend caduque l'analyse en cours.
+  const photoJeton = useRef(0);
   const [description, setDescription] = useState("");
   const [risk, setRisk] = useState<RiskLevel | null>(null);
   // Carte pour déplacer le repère, et photo / texte / risque : repliés par défaut.
@@ -178,28 +192,104 @@ export default function SignalerPage() {
     window.scrollTo(0, 0);
   }, []);
 
-  async function handlePhoto(file: File | null) {
+  /**
+   * Photo choisie : préparée sur le téléphone (taille, visages floutés, sans
+   * métadonnées), puis montrée à l'IA, qui floute en plus les personnes et
+   * les plaques. `suggerer` (étape 0) : l'IA propose aussi le type ; sinon
+   * (photo ajoutée à l'étape 2), seul le floutage compte.
+   */
+  async function handlePhoto(file: File | null, suggerer = false) {
+    const jeton = ++photoJeton.current;
     setPhoto(null);
     setPhotoPreview(null);
     setFacesBlurred(0);
+    setZonesFloutees(0);
+    setProposition(null);
+    setAnalyseEnCours(false);
     setError(null);
     if (!file) return;
     setProcessingPhoto(true);
+    let prepared: File;
     try {
       // Floutage + nettoyage des métadonnées dès la sélection : la photo
       // brute n'est jamais gardée pour l'envoi. L'outil de floutage
       // (MediaPipe, lourd) n'est chargé qu'ici, quand une photo est choisie :
       // l'écran Signaler s'ouvre plus vite (audit mobile du 11/11/2026).
       const { preparePhoto } = await import("@/lib/face-blur");
-      const prepared = await preparePhoto(file);
-      setPhoto(prepared.file);
-      setFacesBlurred(prepared.facesBlurred);
-      setPhotoPreview(URL.createObjectURL(prepared.file));
+      const p = await preparePhoto(file);
+      if (jeton !== photoJeton.current) return;
+      prepared = p.file;
+      setPhoto(p.file);
+      setFacesBlurred(p.facesBlurred);
+      setPhotoPreview(URL.createObjectURL(p.file));
     } catch {
-      setError("La photo n'a pas pu être préparée (connexion nécessaire la première fois) — réessaie ou publie sans photo.");
-    } finally {
+      if (jeton !== photoJeton.current) return;
       setProcessingPhoto(false);
+      if (suggerer) {
+        // Rien ne bloque : on continue sans photo, type choisi à la main.
+        setNoteType("La photo n'a pas pu être préparée (connexion nécessaire la première fois). Continue sans photo : choisis ce qui se passe.");
+        setStep(1);
+      } else {
+        setError("La photo n'a pas pu être préparée (connexion nécessaire la première fois) — réessaie ou publie sans photo.");
+      }
+      return;
     }
+
+    // Pas de réseau, ou démonstration : pas d'IA, choix à la main tout de suite.
+    if (!supabase || demoActive() || !navigator.onLine) {
+      setProcessingPhoto(false);
+      if (suggerer) {
+        setNoteType(navigator.onLine ? null : "Pas de réseau : choisis toi-même ce que montre la photo.");
+        setStep(1);
+      }
+      return;
+    }
+
+    setAnalyseEnCours(true);
+    let analyse: AnalysePhoto | null = null;
+    try {
+      const { base64PourAnalyse, flouterZones } = await import("@/lib/photo-outils");
+      analyse = await fetchAnalysePhoto(await base64PourAnalyse(prepared));
+      if (jeton !== photoJeton.current) return;
+      if (analyse && analyse.zones.length > 0) {
+        const floutee = await flouterZones(prepared, analyse.zones);
+        if (jeton !== photoJeton.current) return;
+        setPhoto(floutee);
+        setPhotoPreview(URL.createObjectURL(floutee));
+        setZonesFloutees(analyse.zones.length);
+      }
+    } catch {
+      analyse = null; // l'IA est un plus : sans elle, on continue à la main
+    }
+    if (jeton !== photoJeton.current) return;
+    setAnalyseEnCours(false);
+    setProcessingPhoto(false);
+    if (!suggerer) return;
+    if (analyse?.type) {
+      setProposition(analyse);
+    } else {
+      setNoteType("Choisis toi-même ce que montre la photo.");
+      setStep(1);
+    }
+  }
+
+  /** « Oui, c'est ça » : le type proposé, la description pré-remplie (modifiable). */
+  function accepterProposition() {
+    if (!proposition?.type) return;
+    if (proposition.description && !description.trim()) {
+      setDescription(proposition.description);
+      setDetailsOuverts(true);
+    }
+    choisirType(proposition.type);
+    setProposition(null);
+  }
+
+  /** « Non, choisir autre chose » : liste des types, la photo est gardée. */
+  function refuserProposition() {
+    setProposition(null);
+    setNoteType(null);
+    setStep(1);
+    window.scrollTo(0, 0);
   }
 
   async function publish() {
@@ -269,8 +359,17 @@ export default function SignalerPage() {
 
   function back() {
     setError(null);
-    if (step === 1 || step === 3) router.push("/");
-    else setStep(1);
+    if (step === 0 && proposition) {
+      // Retour depuis « C'est bien ça ? » : on reprend la photo.
+      handlePhoto(null);
+      return;
+    }
+    if (step === 0 || step === 3) router.push("/");
+    else if (step === 1) {
+      setNoteType(null);
+      setStep(0);
+    } else setStep(1);
+    window.scrollTo(0, 0);
   }
 
   // ------------------------------------------------------------------
@@ -372,20 +471,141 @@ export default function SignalerPage() {
     );
   }
 
-  const s = step as 1 | 2;
+  const s = step as 0 | 1 | 2;
 
   return (
     <main className="min-h-[100dvh] flex flex-col">
-      <ScreenHeader title="Nouveau signalement" subtitle={`Étape ${s}/2 · ${STEP_NAMES[s]}`} onBack={back} />
+      <ScreenHeader title="Nouveau signalement" subtitle={`Étape ${s + 1}/3 · ${STEP_NAMES[s]}`} onBack={back} />
       <div className="flex gap-1.5 px-4 pb-3" aria-hidden="true">
-        {[1, 2].map((i) => (
+        {[0, 1, 2].map((i) => (
           <span key={i} className={`h-1 flex-1 rounded-full ${i <= s ? "bg-primary" : "bg-line"}`} />
         ))}
       </div>
 
+      {/* ---------------- Étape 0 : la photo d'abord ---------------- */}
+      {s === 0 && !proposition && (
+        <section className="flex-1 px-4 pb-6 flex flex-col">
+          {processingPhoto ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-4 py-10" role="status" aria-live="polite">
+              {photoPreview && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photoPreview} alt="Ta photo" className="w-full max-h-64 object-cover rounded-2xl border border-line" />
+              )}
+              <span className="w-10 h-10 rounded-full border-4 border-line border-t-lagoon animate-spin" aria-hidden="true" />
+              <p className="font-display font-semibold text-[19px]">
+                {analyseEnCours ? "Je regarde ta photo…" : "Préparation de la photo…"}
+              </p>
+              <p className="text-[14px] text-mist-dim max-w-[300px]">
+                {analyseEnCours
+                  ? "Je cherche ce qui se passe, et je floute les personnes et les plaques."
+                  : "Les visages sont floutés et la position cachée dans la photo est retirée, sur ton téléphone."}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  handlePhoto(null);
+                  setStep(1);
+                }}
+                className="min-h-[48px] px-5 rounded-full border border-line text-[15px] text-mist"
+              >
+                Choisir moi-même
+              </button>
+            </div>
+          ) : (
+            <>
+              <h2 className="font-display font-semibold text-[19px] mb-3">Tu es sur place : prends l&apos;incident en photo</h2>
+              {/* Le gros bouton : ouvre directement l'appareil photo (caméra arrière). */}
+              <label className="flex-1 min-h-[220px] max-h-[340px] rounded-3xl bg-primary text-white flex flex-col items-center justify-center gap-3 px-6 text-center cursor-pointer active:scale-[0.98] transition-transform shadow-[0_14px_30px_-12px_rgba(0,0,0,0.7)]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="w-20 h-20" aria-hidden="true">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+                <span className="font-display font-bold text-[24px] leading-tight">Prendre une photo de l&apos;incident</span>
+                <input type="file" accept="image/*" capture="environment" className="sr-only"
+                  onChange={(e) => {
+                    handlePhoto(e.target.files?.[0] ?? null, true);
+                    e.target.value = "";
+                  }} />
+              </label>
+              <label className="mt-3 min-h-[56px] rounded-2xl border border-line bg-panel flex items-center justify-center gap-2.5 px-4 text-[16px] font-semibold cursor-pointer active:scale-[0.98] transition-transform">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 text-lagoon" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <circle cx="9" cy="9" r="2" />
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                </svg>
+                Choisir dans ma galerie
+                <input type="file" accept="image/*" className="sr-only"
+                  onChange={(e) => {
+                    handlePhoto(e.target.files?.[0] ?? null, true);
+                    e.target.value = "";
+                  }} />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteType(null);
+                  setStep(1);
+                }}
+                className="mt-2 min-h-[48px] text-[15px] text-mist underline"
+              >
+                Signaler sans photo
+              </button>
+              <p className="mt-2 text-[13px] text-mist-dim leading-relaxed">
+                Photographie la route, pas les gens. Les visages, les personnes et les plaques sont floutés avant
+                l&apos;envoi. Photo effacée après 7 jours.
+              </p>
+              <p className="mt-2 text-[13px] text-mist-dim">
+                Une personne en danger ? Utilise plutôt le bouton{" "}
+                <Link href="/sos" className="text-danger underline font-semibold">SOS</Link>.
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* ---------------- Étape 0 bis : « C'est bien ça ? » ---------------- */}
+      {s === 0 && proposition?.type && (
+        <section className="flex-1 px-4 pb-6 flex flex-col">
+          {photoPreview && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photoPreview} alt="Ta photo" className="w-full max-h-56 object-cover rounded-2xl border border-line" />
+          )}
+          <p className="mt-1.5 text-[13px] text-mist-dim">{textePhotoFloutee(facesBlurred, zonesFloutees)}</p>
+          <div className="mt-5 flex items-center gap-3">
+            <TypeTile type={proposition.type} size={56} />
+            <p className="flex-1 min-w-0 font-display font-semibold text-[21px] leading-snug">
+              On dirait {PHRASE_PROPOSITION[proposition.type]}.
+              <span className="block">C&apos;est bien ça ?</span>
+            </p>
+          </div>
+          {proposition.description && (
+            <p className="mt-3 rounded-xl border border-line bg-panel px-3 py-2.5 text-[15px] leading-relaxed">
+              « {proposition.description} »
+              <span className="block mt-1 text-[12px] text-mist-dim">Proposé d&apos;après la photo, modifiable ensuite.</span>
+            </p>
+          )}
+          <div className="mt-auto pt-6 flex flex-col gap-2.5">
+            <PrimaryButton onClick={accepterProposition}>Oui, c&apos;est ça</PrimaryButton>
+            <SecondaryButton onClick={refuserProposition}>Non, choisir autre chose</SecondaryButton>
+          </div>
+        </section>
+      )}
+
       {/* ---------------- Étape 1 : le type (un seul toucher) ---------------- */}
       {s === 1 && (
         <section className="flex-1 px-4 pb-6">
+          {photoPreview && (
+            <div className="mb-3 flex items-center gap-3 rounded-xl border border-line bg-panel px-2.5 py-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photoPreview} alt="Ta photo" className="w-14 h-14 object-cover rounded-lg" />
+              <p className="flex-1 min-w-0 text-[13px] text-mist-dim">{textePhotoFloutee(facesBlurred, zonesFloutees)}</p>
+            </div>
+          )}
+          {noteType && (
+            <p className="mb-3 rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-[14px]" role="status">
+              {noteType}
+            </p>
+          )}
           <h2 className="font-display font-semibold text-[19px] mb-3">Tu es sur place : que se passe-t-il ?</h2>
           {/* Rangés par catégorie, avec la couleur de la carte : rouge = danger,
               bleu = météo, orange = perturbation (un seul code couleur). */}
@@ -555,10 +775,7 @@ export default function SignalerPage() {
                         Retirer
                       </button>
                       <p className="mt-1 text-[12px] text-mist-dim">
-                        {facesBlurred > 0
-                          ? `${facesBlurred} visage${facesBlurred > 1 ? "s" : ""} flouté${facesBlurred > 1 ? "s" : ""}. `
-                          : "Aucun visage détecté. "}
-                        Position GPS de la photo retirée.
+                        {analyseEnCours ? "Floutage des personnes et des plaques…" : textePhotoFloutee(facesBlurred, zonesFloutees)}
                       </p>
                     </div>
                   ) : (
@@ -587,8 +804,8 @@ export default function SignalerPage() {
                   )}
                   {!photoPreview && (
                     <p className="mt-1.5 text-[12px] text-mist-dim opacity-80">
-                      Photographie la route, pas les gens. Les visages sont floutés et la position GPS cachée dans la
-                      photo est retirée, sur ton téléphone, avant l&apos;envoi. Photo effacée après 7 jours.
+                      Photographie la route, pas les gens. Les visages, les personnes et les plaques sont floutés et la
+                      position GPS cachée dans la photo est retirée avant l&apos;envoi. Photo effacée après 7 jours.
                     </p>
                   )}
                 </div>
@@ -666,4 +883,13 @@ export default function SignalerPage() {
       )}
     </main>
   );
+}
+
+/** « 2 visages floutés · 1 personne ou plaque floutée · position GPS de la photo retirée. » */
+function textePhotoFloutee(visages: number, zones: number): string {
+  const morceaux: string[] = [];
+  if (visages > 0) morceaux.push(`${visages} visage${visages > 1 ? "s" : ""} flouté${visages > 1 ? "s" : ""}`);
+  if (zones > 0) morceaux.push(`${zones} personne${zones > 1 ? "s" : ""} ou plaque${zones > 1 ? "s" : ""} floutée${zones > 1 ? "s" : ""}`);
+  if (morceaux.length === 0) morceaux.push("Aucun visage détecté");
+  return `${morceaux.join(" · ")} · position GPS de la photo retirée.`;
 }
