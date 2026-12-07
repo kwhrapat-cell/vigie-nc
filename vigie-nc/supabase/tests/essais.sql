@@ -49,6 +49,9 @@ declare
   v_k uuid := gen_random_uuid();
   v_l uuid := gen_random_uuid();
   sig_point_route constant text := 'ia_point_route_preparer(uuid[])';
+  sig_photo constant text := 'ia_photo_autoriser()';
+  v_ph uuid := gen_random_uuid();
+  v_ph2 uuid := gen_random_uuid();
   code_erreurs constant text := 'code-essai-erreurs-0000000000';
   -- Trajet favori : ligne près de Bourail (≈ 9 km), sans autre essai autour
   ligne_trajet constant jsonb := '[[-21.60, 165.45], [-21.54, 165.51]]';
@@ -1423,6 +1426,75 @@ begin
     delete from vigie_config where cle = 'abonnements_max_heure';
   end;
 
-  raise notice 'ESSAIS OK (46)';
+  -- E47 : photo d'abord — analyse de photo par l'IA : session obligatoire,
+  -- 10 par heure par session, limite pour toute la base, interrupteurs,
+  -- droits, trace effacée après 24 heures
+  perform set_config('request.jwt.claims', '', true);
+  begin
+    perform ia_photo_autoriser();
+    raise exception 'E47 échec : analyse de photo sans session';
+  exception when others then
+    if sqlerrm not like '%connexion_requise%' then raise exception 'E47 échec : %', sqlerrm; end if;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_ph, 'role', 'authenticated')::text, true);
+  for i in 1..10 loop
+    perform ia_photo_autoriser();
+  end loop;
+  if (select count(*) from vigie_ia_appels
+      where origine = 'photo' and device_key = vigie_device_key('auth:' || v_ph::text)) <> 10 then
+    raise exception 'E47 échec : appels non notés';
+  end if;
+  begin
+    perform ia_photo_autoriser();
+    raise exception 'E47 échec : 11e analyse dans l''heure acceptée';
+  exception when others then
+    if sqlerrm not like '%photo_ia_heure%' then raise exception 'E47 échec : %', sqlerrm; end if;
+  end;
+  -- limite pour toute la base (une autre session)
+  perform set_config('request.jwt.claims', json_build_object('sub', v_ph2, 'role', 'authenticated')::text, true);
+  insert into vigie_config (cle, valeur) values ('ia_photo_max_heure', '1')
+  on conflict (cle) do update set valeur = excluded.valeur;
+  begin
+    perform ia_photo_autoriser();
+    raise exception 'E47 échec : limite par heure de la base non appliquée';
+  exception when others then
+    if sqlerrm not like '%ia_quota%' then raise exception 'E47 échec : %', sqlerrm; end if;
+  end;
+  delete from vigie_config where cle = 'ia_photo_max_heure';
+  -- interrupteur propre à la photo, puis interrupteur commun
+  insert into vigie_config (cle, valeur) values ('ia_photo', 'non')
+  on conflict (cle) do update set valeur = excluded.valeur;
+  begin
+    perform ia_photo_autoriser();
+    raise exception 'E47 échec : analyse coupée mais acceptée';
+  exception when others then
+    if sqlerrm not like '%ia_coupee%' then raise exception 'E47 échec : %', sqlerrm; end if;
+  end;
+  delete from vigie_config where cle = 'ia_photo';
+  insert into vigie_config (cle, valeur) values ('ia_resume', 'non')
+  on conflict (cle) do update set valeur = excluded.valeur;
+  begin
+    perform ia_photo_autoriser();
+    raise exception 'E47 échec : IA coupée mais analyse acceptée';
+  exception when others then
+    if sqlerrm not like '%ia_coupee%' then raise exception 'E47 échec : %', sqlerrm; end if;
+  end;
+  delete from vigie_config where cle = 'ia_resume';
+  perform ia_photo_autoriser();
+  if has_function_privilege('anon', sig_photo, 'execute')
+     or not has_function_privilege('authenticated', sig_photo, 'execute')
+     or has_function_privilege('authenticated', 'vigie_ia_photo_max_heure()', 'execute') then
+    raise exception 'E47 échec : droits de l''analyse de photo';
+  end if;
+  update vigie_ia_appels set created_at = now() - interval '25 hours'
+   where origine = 'photo' and device_key in (vigie_device_key('auth:' || v_ph::text), vigie_device_key('auth:' || v_ph2::text));
+  perform vigie_purger_donnees_appareil();
+  if exists (select 1 from vigie_ia_appels
+             where device_key in (vigie_device_key('auth:' || v_ph::text), vigie_device_key('auth:' || v_ph2::text))) then
+    raise exception 'E47 échec : trace de l''analyse gardée plus de 24 heures';
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+
+  raise notice 'ESSAIS OK (47)';
 end
 $essais$;

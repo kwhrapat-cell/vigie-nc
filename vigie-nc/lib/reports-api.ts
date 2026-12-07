@@ -11,6 +11,7 @@ import { ensureSession } from "./session";
 import { noterSignalement, noterVote } from "./impact";
 import { demoAnnonces, demoCreate, demoDetail, demoFlag, demoNearby, demoRelay, demoStats, demoVote } from "./demo-store";
 import { LatLng } from "./geo";
+import { lireReponseAnalyse, type AnalysePhoto } from "./analyse-photo";
 import {
   arrondirPosition,
   MemoireInondations,
@@ -262,6 +263,37 @@ export async function fetchPointRouteIa(
     if (!res.ok) return null;
     const out = (await res.json()) as { texte?: unknown };
     return typeof out.texte === "string" && out.texte.trim() ? out.texte : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(minuteur);
+  }
+}
+
+/**
+ * Photo d'abord (/signaler) : l'IA propose le type, une description et les
+ * zones à flouter. `imageBase64` = la photo déjà préparée sur le téléphone
+ * (visages floutés, sans métadonnées), en JPEG. Renvoie null au moindre
+ * souci (pas de réseau, démo, limite atteinte, IA lente…) : la personne
+ * choisit alors le type à la main. 9 s au plus.
+ */
+export async function fetchAnalysePhoto(imageBase64: string): Promise<AnalysePhoto | null> {
+  if (!supabase) return null;
+  const controle = new AbortController();
+  const minuteur = setTimeout(() => controle.abort(), 9_000);
+  try {
+    await requireSession();
+    const { data } = await supabase.auth.getSession();
+    const jeton = data.session?.access_token;
+    if (!jeton) return null;
+    const res = await fetch("/api/analyser-photo", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${jeton}` },
+      body: JSON.stringify({ image: imageBase64 }),
+      signal: controle.signal,
+    });
+    if (!res.ok) return null;
+    return lireReponseAnalyse(await res.json());
   } catch {
     return null;
   } finally {

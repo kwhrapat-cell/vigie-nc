@@ -73,6 +73,9 @@ vigie-nc/
                   + /api/itineraire (trajet favori : itinéraire OSRM depuis des positions
                     arrondies à ~100 m, session anonyme + trajet_itineraire_autoriser)
                   + /api/trajet (appelé par la base, pg_cron 5 min : point « avant départ »)
+                  + /api/analyser-photo (photo d'abord : photo DÉJÀ préparée sur le
+                    téléphone + jeton de session ; ia_photo_autoriser puis analyserPhotoIa
+                    de lib/ia.ts, 7 s au plus, 9 s côté téléphone ; rien n'est gardé)
                   + /api/point-route (mode conduite : point route des 10 km écrit par l'IA ;
                     reçoit id + distance des signalements, jamais la position, et le jeton
                     de la session anonyme)
@@ -513,6 +516,15 @@ vigie-nc/
     site.ts          adresse publique (SITE_URL), texte de partage de l'appli
     push.ts          notifications côté téléphone (service worker, abonnement)
     push-server.ts   envoi des notifications (web-push, clés VAPID), texte des alertes
+    analyse-photo.ts photo d'abord : lecture de la réponse de l'IA (type proposé
+                     seulement si confiance haute/moyenne et evenement = true,
+                     description filtrée comme les textes de l'IA, zones à
+                     flouter en fractions 0-1, 12 au plus, marge 25 %),
+                     PHRASE_PROPOSITION, imageValide (JPEG base64 ≤ 1,5 Mo).
+                     Partagé serveur/téléphone. tests/analyse-photo.test.ts
+    photo-outils.ts  canvas sans dépendance : pixelateRegion (aussi pour
+                     face-blur.ts), flouterZones (zones de l'IA),
+                     base64PourAnalyse (copie 1024 px envoyée à l'IA)
     ia.ts            SERVEUR uniquement : résumé des témoignages et point route par
                      l'IA Claude (claude-haiku-5-5, clé ANTHROPIC_API_KEY de Vercel) :
                      consignes, appel de l'API avec sortie JSON (appelerClaude),
@@ -644,8 +656,15 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   archive`, à supprimer ensuite avec la branche `captures/`).
 - Textes lisibles au soleil et par les anciens : au moins 14 px pour le texte
   courant, 12 px pour les petites mentions (sauf outils de modération et
-  affiche). Signaler = 2 étapes : le type, puis « Publier » (position
-  automatique, photo et détails repliés en option).
+  affiche). Signaler = PHOTO D'ABORD (décision de Patrice du 07/12/2026) :
+  étape 0 = gros bouton « Prendre une photo de l'incident » (appareil
+  photo arrière), « Choisir dans ma galerie », « Signaler sans photo » ;
+  l'IA propose le type (« On dirait une inondation. C'est bien ça ? »,
+  Oui / Non, choisir autre chose) et une description, jamais le niveau
+  de risque (choisi par la personne) ; puis le type si besoin, puis
+  « Publier » (position automatique, détails repliés en option). La carte
+  reste l'accueil : c'est le « + » qui mène à cet écran. Sans réseau,
+  démo ou échec de l'IA : choix du type à la main, sans attendre.
 - Couleurs : jetons Tailwind (`void`, `panel`, `panel-2`, `line`, `primary`,
   `lagoon`, `danger`, `warn`, `info`, `ok`, `mist`, `mist-dim`). **Un seul
   code couleur** (revue de design du 11/11/2026) : rouge = danger (et SOS),
@@ -710,6 +729,12 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   contenu public des signalements en cours (résumé ou description masqués
   si le contenu l'est). Trace dans `vigie_ia_appels` (origine
   `point_route`, `device_key`), effacée après 24 h.
+- Photo d'abord : `ia_photo_autoriser()` (rôle `authenticated`), 10
+  analyses par heure et 30 par jour par session, `vigie_ia_photo_max_heure()`
+  pour toute la base (200, clé `ia_photo_max_heure`), interrupteur propre
+  `ia_photo` = `non` (et `ia_resume` commun). Trace dans `vigie_ia_appels`
+  (origine `photo`, `device_key`), effacée après 24 h. Mise à jour :
+  `supabase/maj-photo-ia-2026-12-07.sql`. Essai E47.
 - Votes (`vigie_appliquer_vote`) : témoins à moins de 5 km
   (`vigie_distance_temoin_m()` = `MAX_WITNESS_DISTANCE_M`) ; un danger
   (`vigie_est_danger()` = `ALERT_TYPES`) ne se clôt qu'avec 2 « terminé » et

@@ -13,8 +13,8 @@ export default function ConfidentialitePage() {
         <LegalList>
           <li>Pas de compte, pas de nom : personne ne sait qui a signalé quoi.</li>
           <li>
-            Visages détectés floutés et position cachée des photos retirée, sur ton téléphone, avant l&apos;envoi.
-            Photos effacées après 7 jours.
+            Visages détectés floutés et position cachée des photos retirée, sur ton téléphone, avant l&apos;envoi ;
+            personnes et plaques repérées par l&apos;IA floutées aussi. Photos effacées après 7 jours.
           </li>
           <li>Aucune publicité, aucune revente, aucune exploitation commerciale des données.</li>
         </LegalList>
@@ -41,9 +41,9 @@ export default function ConfidentialitePage() {
         <LegalList>
           <li>Le type d&apos;événement, la position du repère, le nom du lieu et l&apos;heure.</li>
           <li>
-            Si tu les ajoutes : la description, le niveau de risque et la photo (visages détectés floutés, sans
-            métadonnées). Le floutage automatique peut manquer un visage lointain : photographie la route, pas les
-            gens.
+            Si tu les ajoutes : la description, le niveau de risque et la photo (visages détectés floutés, ainsi que
+            les personnes et les plaques repérées par l&apos;IA, sans métadonnées). Le floutage automatique peut
+            manquer un visage lointain : photographie la route, pas les gens.
           </li>
           <li>
             Pour une info relayée (Facebook, radio, SMS) : seulement le type, le lieu, l&apos;heure et la provenance.
@@ -78,6 +78,27 @@ export default function ConfidentialitePage() {
         <p>
           Le résumé est public, comme la description, et présenté comme « résumé automatique ». Il est masqué en même
           temps que la photo et le texte si un contenu est signalé.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="La photo analysée par l'IA">
+        <p>
+          Quand tu signales avec une photo, elle est d&apos;abord préparée <strong>sur ton téléphone</strong>{" "}:
+          réduite, visages floutés, position GPS et autres informations cachées retirées. Une petite copie de cette
+          photo préparée est ensuite envoyée à <strong>Anthropic</strong>{" "}(États-Unis, intelligence artificielle
+          Claude), qui propose le type d&apos;événement et une courte description, et indique où se trouvent les
+          personnes et les plaques d&apos;immatriculation : ton téléphone les floute avant la publication.
+        </p>
+        <p>
+          Rien d&apos;autre ne part avec la photo : ni ta position, ni le lieu, ni qui tu es. Notre serveur ne garde ni
+          la photo ni la réponse ; il note seulement l&apos;heure de l&apos;analyse avec ta session anonyme, pour
+          limiter les abus (10 par heure, 30 par jour), effacée après 24 heures. Anthropic ne s&apos;en sert pas pour
+          entraîner ses modèles et l&apos;efface sous 30 jours (plus longtemps seulement en cas d&apos;abus).
+        </p>
+        <p>
+          C&apos;est toujours toi qui décides : tu confirmes le type proposé ou tu en choisis un autre, la
+          description reste modifiable et le niveau de risque, c&apos;est toi qui le choisis. Tu peux aussi signaler
+          sans photo. Sans réseau, la photo n&apos;est pas analysée.
         </p>
       </LegalSection>
 
@@ -398,8 +419,9 @@ export default function ConfidentialitePage() {
           </li>
           <li>
             Anthropic (intelligence artificielle Claude) : écrit le résumé automatique à partir des textes des témoins,
-            et le point route du mode conduite à partir des signalements devant toi, sans savoir qui tu es ni où tu
-            es.
+            le point route du mode conduite à partir des signalements devant toi, et regarde la photo d&apos;un
+            signalement (déjà floutée sur ton téléphone) pour proposer le type et flouter les personnes et les plaques,
+            sans savoir qui tu es ni où tu es.
           </li>
         </LegalList>
       </LegalSection>
