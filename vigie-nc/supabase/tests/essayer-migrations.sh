@@ -33,6 +33,7 @@ base_neuve essai_migrations_neuve
 installer; installer
 psql_ -f tests/essais-organisations.sql
 psql_ -f tests/essais-org-signalements.sql
+psql_ -f tests/essais-acces-organisations.sql
 psql_ -f tests/essais.sql
 annuler
 test "$(psql -tAc "select count(*) from vigie_migrations")" = "0"
@@ -41,6 +42,7 @@ psql_ -f schema.sql
 installer
 psql_ -f tests/essais-organisations.sql
 psql_ -f tests/essais-org-signalements.sql
+psql_ -f tests/essais-acces-organisations.sql
 
 echo "=== Scénario 2 : base avec l'ancien système (comme la production)"
 base_neuve essai_migrations_ancien
@@ -57,6 +59,7 @@ installer; installer
 psql_ -f tests/essais-reprise-ancien-org.sql
 psql_ -f tests/essais-organisations.sql
 psql_ -f tests/essais-org-signalements.sql
+psql_ -f tests/essais-acces-organisations.sql
 psql_ -f tests/essais.sql
 annuler
 # L'ancien système est revenu à l'identique.

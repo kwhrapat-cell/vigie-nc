@@ -33,25 +33,37 @@ begin
     end if;
   end loop;
 
-  -- O2 : aucun droit pour l'appli (anon, authenticated) sur ces tables.
+  -- O2 : droits de l'appli. anon : rien. authenticated (compte connecté,
+  -- ou session anonyme de l'appli publique) : lecture seule, filtrée par
+  -- les règles d'accès (étape 1c) ; aucune écriture directe sur ces tables
+  -- (seulement nom/catégorie de l'organisation, colonne par colonne).
   foreach v_table in array array['organizations', 'memberships', 'invitations',
                                   'subscriptions', 'vigie_migrations'] loop
-    foreach v_role in array array['anon', 'authenticated'] loop
-      foreach v_droit in array array['select', 'insert', 'update', 'delete',
-                                      'truncate', 'references', 'trigger'] loop
-        if has_table_privilege(v_role, 'public.' || v_table, v_droit) then
-          raise exception 'O2 échec : % a le droit % sur %', v_role, v_droit, v_table;
+    foreach v_droit in array array['select', 'insert', 'update', 'delete',
+                                    'truncate', 'references', 'trigger'] loop
+      if has_table_privilege('anon', 'public.' || v_table, v_droit) then
+        raise exception 'O2 échec : anon a le droit % sur %', v_droit, v_table;
+      end if;
+      if v_droit <> 'select' or v_table = 'vigie_migrations' then
+        if has_table_privilege('authenticated', 'public.' || v_table, v_droit) then
+          raise exception 'O2 échec : authenticated a le droit % sur %', v_droit, v_table;
         end if;
-      end loop;
+      end if;
     end loop;
   end loop;
+  if has_column_privilege('authenticated', 'public.organizations', 'statut', 'update')
+     or has_column_privilege('authenticated', 'public.organizations', 'slug', 'update') then
+    raise exception 'O2 échec : statut ou adresse modifiable directement';
+  end if;
 
-  -- O3 : en vrai, une session de l'appli ne peut rien lire.
+  -- O3 : sans être membre, une session de l'appli ne voit rien.
   begin
     set local role authenticated;
-    perform 1 from organizations;
-    raise exception 'O3 échec : organizations lisible par authenticated';
-  exception when insufficient_privilege then null;
+    select count(*) into v_n from organizations;
+    if v_n <> 0 then raise exception 'O3 échec : % organisations visibles sans être membre', v_n; end if;
+    select count(*) into v_n from memberships;
+    if v_n <> 0 then raise exception 'O3 échec : membres visibles sans être membre'; end if;
+    reset role;
   end;
   begin
     set local role anon;
