@@ -969,6 +969,11 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   commune « paita » et ses 2 comptes sont repris comme propriétaires
   (`…-03-reprise-ancien-org.sql`). Les modérateurs (codes, périmètres)
   n'ont rien à voir avec les organisations et ne sont pas touchés.
+  Signalements PRIVÉS des clients (étape 1b) : table `org_signalements`
+  (migration 04), séparée de `reports` : jamais lue par la carte publique,
+  Android, les chiffres ni les alertes ; pas de « sos » ; position en
+  Calédonie (`vigie_dans_nc`), `geom` calculée par la base ; verrouillée
+  pour l'appli jusqu'à l'étape 1c. Essais S1-S6 (`essais-org-signalements.sql`).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
