@@ -9,6 +9,7 @@ drop function if exists org_terminer_publication(uuid, uuid);
 drop function if exists org_publications_liste(uuid);
 drop function if exists org_publier_officiel(uuid, report_type, double precision, double precision, text, text, int, date, boolean);
 drop function if exists org_dans_territoire(uuid, double precision, double precision, int);
+drop function if exists org_publications_max_jour();
 drop table if exists org_publications;
 
 do $registre$

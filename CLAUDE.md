@@ -1080,6 +1080,10 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   `FormulairePublication`, règles `peutPublier` / `manquePublication` de
   lib/org.ts). Le chemin /pro (code modérateur) reste inchangé à côté
   (décision « 3a »).
+  ATTENTION (constaté le 08/12/2026 à l'essai à blanc) : la mise à jour
+  `supabase/maj-pro-2026-12-08.sql` (publier depuis /pro) n'était PAS
+  passée en production ; la migration 11 n'en dépend donc pas (limite
+  `org_publications_max_jour()` à elle).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).

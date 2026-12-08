@@ -171,7 +171,7 @@ begin
 
   -- P8 : 50 par 24 h et par espace ; espace suspendu : plus rien.
   insert into org_publications (organization_id, user_id, action)
-  select v_a, a_op, 'publier' from generate_series(1, vigie_pro_publications_max_jour());
+  select v_a, a_op, 'publier' from generate_series(1, org_publications_max_jour());
   perform pg_temp.etre(a_op);
   begin
     perform org_publier_officiel(v_a, 'travaux', lat_in, lng_in, 'De trop');

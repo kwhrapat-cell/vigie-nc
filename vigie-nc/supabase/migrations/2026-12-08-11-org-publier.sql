@@ -32,6 +32,14 @@ create index if not exists org_publications_report_idx on org_publications (repo
 alter table org_publications enable row level security;
 revoke all on org_publications from public, anon, authenticated;
 
+-- 50 publications par 24 heures et par espace (indépendant de l'Espace Pro,
+-- dont la mise à jour du 08/12 n'est pas forcément passée).
+create or replace function org_publications_max_jour()
+returns int
+language sql
+immutable
+as $$ select 50 $$;
+
 -- Le point est-il dans le territoire de l'organisation (marge en mètres) ?
 create or replace function org_dans_territoire(p_org uuid, p_lat double precision, p_lng double precision,
                                                p_marge_m int default 300)
@@ -122,7 +130,7 @@ begin
 
   if (select count(*) from org_publications
       where organization_id = p_org and action = 'publier'
-        and created_at > now() - interval '24 hours') >= vigie_pro_publications_max_jour() then
+        and created_at > now() - interval '24 hours') >= org_publications_max_jour() then
     raise exception 'trop_de_publications';
   end if;
 
@@ -234,6 +242,7 @@ begin
 end;
 $$;
 
+revoke execute on function org_publications_max_jour() from public, anon, authenticated;
 revoke execute on function org_dans_territoire(uuid, double precision, double precision, int) from public, anon, authenticated;
 revoke execute on function org_publier_officiel(uuid, report_type, double precision, double precision, text, text, int, date, boolean) from public, anon;
 grant execute on function org_publier_officiel(uuid, report_type, double precision, double precision, text, text, int, date, boolean) to authenticated;
