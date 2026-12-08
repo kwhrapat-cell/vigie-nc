@@ -208,6 +208,16 @@ export default function ModerationPage() {
         <SecurityAlarm code={code} />
       )}
 
+      <Link
+        href="/pro"
+        className="mx-4 mb-2 flex min-h-[44px] items-center justify-between gap-3 rounded-lg border border-ochre/50 bg-ochre/10 px-3 py-2 text-[13px] leading-snug text-mist"
+      >
+        <span>
+          <strong>Vigie NC Pro</strong> : publie toi-même un point officiel sur la carte, tout de suite « Vérifié ».
+        </span>
+        <span aria-hidden="true">→</span>
+      </Link>
+
       <div
         className={`mx-4 grid gap-1 ${perimetre ? "grid-cols-5" : "grid-cols-4 md:grid-cols-7"}`}
         role="tablist"
@@ -258,8 +268,11 @@ export default function ModerationPage() {
           {filter === "travaux" && (
             <p className="mx-4 mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-[11.5px] leading-relaxed text-mist-dim">
               Chantier annoncé par une mairie, la Province ou la DITTT ? Mets sa date de fin : il reste sur la carte
-              jusque-là. S&apos;il n&apos;est pas encore sur la carte, signale-le d&apos;abord depuis l&apos;appli (+ ›
-              Travaux), puis reviens ici.
+              jusque-là. S&apos;il n&apos;est pas encore sur la carte, publie-le directement avec sa date de fin depuis{" "}
+              <Link href="/pro" className="text-lagoon underline">
+                Vigie NC Pro
+              </Link>
+              .
             </p>
           )}
 

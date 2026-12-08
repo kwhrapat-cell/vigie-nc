@@ -20,7 +20,7 @@ export default function ConditionsPage() {
       <LegalSection title="1. Une information indicative">
         <p>
           Les signalements sont faits par des usagers. Sauf la mention <strong>« Vérifié »</strong>{" "}(source
-          officielle), ils ne sont pas contrôlés : ils peuvent être faux, incomplets ou déjà dépassés. Une route
+          officielle, ou point publié par une commune partenaire), ils ne sont pas contrôlés : ils peuvent être faux, incomplets ou déjà dépassés. Une route
           affichée sans signalement n&apos;est pas forcément dégagée.
         </p>
         <p>
@@ -126,7 +126,8 @@ export default function ConditionsPage() {
           <li>
             Un événement fini ou faux disparaît grâce aux votes « C&apos;est terminé » des personnes à moins de 5 km.
             Pour un danger (accident, route coupée, inondation, danger, météo), il faut l&apos;avis d&apos;au moins 2
-            personnes ; un signalement « Vérifié » ne se retire que par la modération.
+            personnes ; un signalement « Vérifié » ne se retire que par la modération ou la commune partenaire qui
+            l&apos;a publié.
           </li>
           <li>
             {LEGAL.editeur} peut masquer ou retirer tout contenu qui ne respecte pas ces règles.

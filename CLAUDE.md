@@ -93,6 +93,23 @@ vigie-nc/
                     Chiffres, ni IA, ni alarme de sécurité, ni « Effacer » ;
                     onglet « Chiffres » : utilisateurs actifs, connectés en direct, provenances ;
                     onglet « IA » : essai du résumé automatique avec des témoignages inventés)
+                  + /pro (Vigie NC Pro, décision de Patrice du 08/12/2026 : espace des
+                    communes et partenaires, même code personnel que /moderation, gardé
+                    sous « vigie-nc:code-moderation » ; noindex ; lien en haut de
+                    /moderation). Onglet « Publier un point » : type, lieu (« Trouver sur
+                    la carte » = searchPlace avec la commune ajoutée, requetesLieu de
+                    lib/pro.ts ; « Ma position » ; « Partir d'un communiqué » =
+                    analyzeRelayText SUR L'APPAREIL, le texte n'est jamais envoyé),
+                    PositionPicker avec `cadre` (s'ouvre sur le cercle de la commune, en
+                    pointillés), précisions (200), durée 6 h / 24 h / 3 j / 7 j ou date de
+                    fin (travaux), source (équipe seulement), « Prévenir les abonnés »
+                    (dangers seulement), aperçu « Vérifié · <commune> ». Mise en page :
+                    classe .pro-publier de globals.css (carte à droite dès 960 px, juste
+                    sous le lieu sur téléphone) ; .app-shell--pro (72rem). Onglet « En
+                    cours » : points « Vérifié » du périmètre, Prolonger de 24 h (pas les
+                    chantiers), Retirer (moderation_action 'retirer'). Pas en démo.
+                    Prévu : localisation par l'IA (lecture d'un communiqué, lieux de la
+                    commune) dans une PR suivante
                   + /s/[id] (lien partagé d'un signalement : aperçu WhatsApp/Facebook via
                     opengraph-image.tsx, puis renvoi vers /?signalement=<id>&src=partage)
                   + error.tsx / global-error.tsx / not-found.tsx : écran EcranErreur
@@ -509,7 +526,13 @@ vigie-nc/
                      zone » ; sans centre, seulement toute la Calédonie ; l'annonce
                      ouverte depuis une notification reste), libelleZone, textePerimetre
                      (tests/annonces-zone.test.ts). Rien de plus n'est envoyé à la base
-    relay-parser.ts  lecture d'un message collé → type + lieu (sur le téléphone)
+    relay-parser.ts  lecture d'un message collé → type + lieu (sur le téléphone ;
+                     aussi « Partir d'un communiqué » de /pro)
+    pro.ts           Vigie NC Pro, logique pure (tests/pro.test.ts) : durées (1 à 168 h,
+                     date de fin pour les travaux), dangers qui peuvent prévenir
+                     (ALERT_TYPES), source publique (nom de la commune pour un agent),
+                     recherches du lieu avec la commune, ce qui manque avant de publier,
+                     « jusqu'à 14:05 ». Limites alignées sur moderation_publier_officiel
     legal.ts         éditeur (Tramea Solutions, entreprise individuelle, RIDET
                      0 726 331.003, adresse et téléphone de l'avis RIDET du
                      29/10/2026), contact, hébergeurs, date des textes légaux
@@ -560,11 +583,12 @@ vigie-nc/
   supabase/schema.sql  schéma complet, ré-exécutable
   supabase/functions/purge-photos  fonction Supabase (Deno) : photos > 7 jours
   supabase/tests/  shim-supabase.sql (faux Supabase pour Postgres + PostGIS)
-                   et essais.sql (46 essais : identité, votes, SOS, photos, droits,
+                   et essais.sql (48 essais : identité, votes, SOS, photos, droits,
                    type « feu », chiffres d'utilisation, annonces générales, chantiers,
                    témoignages et résumé IA, point route, erreurs des téléphones,
                    trajet favori, historique et effacement, appareils de l'équipe,
-                   périmètre d'une commune, revue de sécurité)
+                   périmètre d'une commune, revue de sécurité, analyse de photo,
+                   Vigie NC Pro)
 .github/workflows/verification.yml  à chaque PR : tests de la logique (Node 22),
                    build + types, schema.sql deux fois puis essais.sql sur
                    Postgres + PostGIS
@@ -768,6 +792,26 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   (`vigie_moderateur_equipe` → `reserve_equipe`). `moderation_verifier`
   renvoie `perimetre` (affiché par /moderation). Un périmètre utilisé ne
   peut pas être supprimé (sinon l'agent passerait à toute la Calédonie).
+- **Vigie NC Pro** (décision de Patrice du 08/12/2026, écran /pro) :
+  `moderation_publier_officiel(code, type, lat, lng, lieu, description,
+  duree_h, fin, prevenir, source)` met un point sur la carte, tout de suite
+  « Vérifié ». Agent d'une commune : seulement dans son périmètre
+  (`hors_perimetre`), source = nom du périmètre choisi par la base (la
+  saisie est ignorée) ; équipe : source obligatoire. Même type déjà en cours
+  dans le rayon de fusion : ce signalement devient « Vérifié »
+  (`verifie_existant`, description gardée si l'agent n'en donne pas) au lieu
+  d'un doublon. Durée 1 à 168 h (`duree_invalide`) ou date de fin pour les
+  travaux (comme moderation_chantier). `prevenir` = false : `notifie_at`
+  rempli sans envoi (le déclencheur d'alerte l'ignore) ; sinon un danger part
+  en alerte comme tout danger vérifié. Pas d'auteur (report_authors) ; les
+  votes ne le retirent pas (règle des vérifiés). 50 par 24 h et par
+  modérateur (`vigie_pro_publications_max_jour()`, `trop_de_publications`),
+  noté dans `moderation_journal` (action `publier`, « sans alerte » si
+  coché). `moderation_publications(code)` : points « Vérifié » du périmètre,
+  en cours ou finis depuis moins de 24 h (`publie` = mis depuis l'Espace
+  Pro). `moderation_prolonger(code, id, heures)` : pas les chantiers
+  (`chantier_type_invalide`), ni un point non vérifié (`non_verifie`).
+  Mise à jour : `supabase/maj-pro-2026-12-08.sql`. Essai E48.
 - Alarme de sécurité : tout changement de la table `moderateurs` (ajout,
   code, accès retiré/rétabli, renommage, périmètre changé, suppression,
   vidage ; pas les connexions), et le centre ou le rayon d'un périmètre

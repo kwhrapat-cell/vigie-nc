@@ -61,6 +61,38 @@ html.mode-demo {
     max-width: none;
   }
 }
+/* Vigie NC Pro (/pro) : plus large sur ordinateur (formulaire + carte côte à côte). */
+@media (min-width: 960px) {
+  .app-shell--pro {
+    max-width: 72rem;
+  }
+}
+/* Publier un point officiel : une colonne sur téléphone (la carte juste sous
+   le lieu), la carte à droite sur ordinateur. Zones : data-zone des sections. */
+.pro-publier {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+@media (min-width: 960px) {
+  .pro-publier {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "type carte" "lieu carte" "details carte" "fin carte";
+    column-gap: 1.5rem;
+    row-gap: 1.25rem;
+    align-items: start;
+  }
+  .pro-publier > [data-zone="type"] { grid-area: type; }
+  .pro-publier > [data-zone="lieu"] { grid-area: lieu; }
+  .pro-publier > [data-zone="details"] { grid-area: details; }
+  .pro-publier > [data-zone="fin"] { grid-area: fin; }
+  .pro-publier > [data-zone="carte"] {
+    grid-area: carte;
+    position: sticky;
+    top: 1rem;
+  }
+}
 @media (min-width: 960px) {
   /* La barre du bas est devenue le rail de gauche : plus de place à garder en bas. */
   .pb-nav {
