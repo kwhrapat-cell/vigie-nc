@@ -1064,6 +1064,22 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   catégorie figée dans Réglages. Les périmètres en CERCLE de /pro
   (`perimetres`) restent inchangés : les remplacer par ces limites
   demande l'accord de Patrice.
+  PUBLIER SUR LA CARTE PUBLIQUE (étape 3a, décision « 2a » de Patrice du
+  08/12/2026 : « dès qu'une alerte est publiée, tous ceux qui ont
+  l'application la voient »). Migration 11 : `org_publier_officiel` (même
+  logique que `moderation_publier_officiel` de /pro : point « Vérifié »,
+  source = nom de l'espace, fusion avec un signalement tout proche,
+  alerte aux abonnés pour un danger si « Prévenir » est coché) réservée
+  aux propriétaires / admins / opérateurs d'un espace ACTIF rattaché à un
+  territoire, et seulement DANS ce territoire (`org_dans_territoire`,
+  marge 300 m) ; 50 publications par 24 h et par espace ; journal
+  `org_publications` (qui a publié : visible des membres, jamais du
+  public) ; `org_publications_liste`, `org_terminer_publication` (seulement
+  les points publiés par l'espace). Essais P1-P8 `essais-publier.sql`.
+  Écran : onglet « Public » de /org/<slug> (`OngletPublic`,
+  `FormulairePublication`, règles `peutPublier` / `manquePublication` de
+  lib/org.ts). Le chemin /pro (code modérateur) reste inchangé à côté
+  (décision « 3a »).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
