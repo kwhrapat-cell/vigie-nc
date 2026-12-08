@@ -35,6 +35,7 @@ psql_ -f tests/essais-organisations.sql
 psql_ -f tests/essais-org-signalements.sql
 psql_ -f tests/essais-acces-organisations.sql
 psql_ -f tests/essais-creation-reservee.sql
+psql_ -f tests/essais-membres.sql
 psql_ -f tests/essais.sql
 annuler
 test "$(psql -tAc "select count(*) from vigie_migrations")" = "0"
@@ -45,6 +46,7 @@ psql_ -f tests/essais-organisations.sql
 psql_ -f tests/essais-org-signalements.sql
 psql_ -f tests/essais-acces-organisations.sql
 psql_ -f tests/essais-creation-reservee.sql
+psql_ -f tests/essais-membres.sql
 
 # Annuler 06 seul : la création redevient ouverte, comme après 05.
 psql_ -f migrations/2026-12-08-06-creation-reservee-annuler.sql
@@ -64,6 +66,7 @@ end $v$;
 SQL
 psql_ -f migrations/2026-12-08-06-creation-reservee.sql
 psql_ -f tests/essais-creation-reservee.sql
+psql_ -f tests/essais-membres.sql
 
 echo "=== Scénario 2 : base avec l'ancien système (comme la production)"
 base_neuve essai_migrations_ancien
@@ -82,6 +85,7 @@ psql_ -f tests/essais-organisations.sql
 psql_ -f tests/essais-org-signalements.sql
 psql_ -f tests/essais-acces-organisations.sql
 psql_ -f tests/essais-creation-reservee.sql
+psql_ -f tests/essais-membres.sql
 psql_ -f tests/essais.sql
 annuler
 # L'ancien système est revenu à l'identique.
