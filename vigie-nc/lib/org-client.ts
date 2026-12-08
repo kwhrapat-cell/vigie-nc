@@ -15,7 +15,15 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoActive } from "./demo";
-import { normaliserEmail, type OrgCategorie, type OrgRole, type OrgStatut } from "./org";
+import {
+  champsStatut,
+  normaliserEmail,
+  type OrgCategorie,
+  type OrgRole,
+  type OrgStatut,
+  type StatutSignalement,
+} from "./org";
+import type { ReportType } from "./types";
 import { getTurnstileToken, turnstileConfigured } from "./turnstile";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -138,4 +146,75 @@ export async function creerOrganisation(slug: string, nom: string, categorie: Or
 export async function monOrganisation(slug: string, moi: string): Promise<MonOrganisation | null> {
   const liste = await mesOrganisations(moi);
   return liste.find((o) => o.slug === slug) ?? null;
+}
+
+// ---------------------------------------------------------------------
+// Signalements PRIVÉS (étape 2b) : table org_signalements, lue et écrite
+// directement ; les règles d'accès de la base (migration 05) filtrent.
+// ---------------------------------------------------------------------
+
+export interface SignalementPrive {
+  id: string;
+  type: Exclude<ReportType, "sos">;
+  lat: number;
+  lng: number;
+  lieu: string | null;
+  description: string | null;
+  statut: StatutSignalement;
+  resolu_le: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+const COLONNES_SIG = "id, type, lat, lng, lieu, description, statut, resolu_le, created_by, created_at, updated_at";
+
+/** Les signalements privés de l'organisation (les 200 plus récents). */
+export async function signalementsPrives(orgId: string): Promise<SignalementPrive[]> {
+  const { data, error } = await requis()
+    .from("org_signalements")
+    .select(COLONNES_SIG)
+    .eq("organization_id", orgId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as SignalementPrive[];
+}
+
+export interface NouveauSignalementPrive {
+  type: Exclude<ReportType, "sos">;
+  lat: number;
+  lng: number;
+  lieu: string;
+  description: string;
+}
+
+export async function creerSignalementPrive(orgId: string, s: NouveauSignalementPrive): Promise<SignalementPrive> {
+  const { data, error } = await requis()
+    .from("org_signalements")
+    .insert({
+      organization_id: orgId,
+      type: s.type,
+      lat: s.lat,
+      lng: s.lng,
+      lieu: s.lieu.trim() || null,
+      description: s.description.trim() || null,
+    })
+    .select(COLONNES_SIG)
+    .single();
+  if (error) throw error;
+  return data as SignalementPrive;
+}
+
+export async function changerStatutSignalement(id: string, statut: StatutSignalement): Promise<void> {
+  const { data, error } = await requis().from("org_signalements").update(champsStatut(statut)).eq("id", id).select("id");
+  if (error) throw error;
+  // Rien de modifié : la base a refusé (rôle, organisation suspendue).
+  if (!data || data.length === 0) throw new Error("acces_refuse");
+}
+
+export async function supprimerSignalementPrive(id: string): Promise<void> {
+  const { data, error } = await requis().from("org_signalements").delete().eq("id", id).select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error("acces_refuse");
 }

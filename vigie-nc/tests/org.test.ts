@@ -90,3 +90,63 @@ test("org : libellé de catégorie", () => {
   assert.equal(libelleCategorie("commune"), "Commune");
   assert.equal(libelleCategorie("inconnue"), "Autre");
 });
+
+// ---- Tableau de bord (étape 2b) ----
+import {
+  champsStatut,
+  ligneRole,
+  manqueSignalement,
+  peutEcrireSignalement,
+  peutSupprimerSignalement,
+  sourcePublique,
+} from "../lib/org";
+
+test("org : rôle affiché sans confusion avec la catégorie", () => {
+  assert.equal(ligneRole("commune", "owner"), "Commune — vous êtes propriétaire");
+  assert.equal(ligneRole("btp", "viewer"), "BTP, travaux publics — vous êtes lecteur");
+});
+
+test("org : droits sur les signalements privés, comme le tableau validé", () => {
+  // Créer / modifier
+  assert.ok(peutEcrireSignalement("owner", "actif"));
+  assert.ok(peutEcrireSignalement("admin", "actif"));
+  assert.ok(peutEcrireSignalement("operator", "actif"));
+  assert.ok(!peutEcrireSignalement("viewer", "actif"));
+  assert.ok(!peutEcrireSignalement("owner", "suspendu"));
+  // Supprimer
+  assert.ok(peutSupprimerSignalement("owner", "actif", false));
+  assert.ok(peutSupprimerSignalement("admin", "actif", false));
+  assert.ok(peutSupprimerSignalement("operator", "actif", true));
+  assert.ok(!peutSupprimerSignalement("operator", "actif", false));
+  assert.ok(!peutSupprimerSignalement("viewer", "actif", true));
+  assert.ok(!peutSupprimerSignalement("admin", "suspendu", false));
+});
+
+test("org : changer de statut renseigne la date de résolution seulement pour « résolu »", () => {
+  const t = new Date("2026-12-08T05:00:00Z");
+  assert.deepEqual(champsStatut("resolu", t), { statut: "resolu", resolu_le: "2026-12-08T05:00:00.000Z" });
+  assert.deepEqual(champsStatut("en_cours", t), { statut: "en_cours", resolu_le: null });
+  assert.deepEqual(champsStatut("ouvert", t), { statut: "ouvert", resolu_le: null });
+});
+
+test("org : source des points publics", () => {
+  assert.equal(sourcePublique("Ville de Païta"), "officiel");
+  assert.equal(sourcePublique(null), "citoyen");
+  assert.equal(sourcePublique("  "), "citoyen");
+});
+
+test("org : ce qui manque avant d'enregistrer un signalement privé", () => {
+  const ok = { type: "travaux", position: { lat: -22.27, lng: 166.45 }, lieu: "RT1", description: "" };
+  assert.equal(manqueSignalement(ok), null);
+  assert.match(manqueSignalement({ ...ok, type: null }) ?? "", /type/);
+  assert.match(manqueSignalement({ ...ok, type: "sos" }) ?? "", /SOS/);
+  assert.match(manqueSignalement({ ...ok, position: null }) ?? "", /carte/);
+  assert.match(manqueSignalement({ ...ok, position: { lat: 48.85, lng: 2.35 } }) ?? "", /Calédonie/);
+  assert.match(manqueSignalement({ ...ok, lieu: "x".repeat(121) }) ?? "", /Lieu/);
+  assert.match(manqueSignalement({ ...ok, description: "x".repeat(1001) }) ?? "", /Description/);
+});
+
+test("org : refus des règles d'accès traduit en clair", () => {
+  assert.equal(codeErreurOrg({ code: "42501", message: 'new row violates row-level security policy for table "org_signalements"' }), "acces_refuse");
+  assert.equal(codeErreurOrg({ message: 'violates check constraint "org_signalements_en_nc"' }), "hors_nc");
+});

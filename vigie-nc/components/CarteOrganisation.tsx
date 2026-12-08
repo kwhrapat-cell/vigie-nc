@@ -1,0 +1,138 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type * as Leaflet from "leaflet";
+import { poserFond } from "@/lib/fond-carte";
+import { NC_BOUNDS } from "@/lib/map-styles";
+import type { SourceCarte } from "@/lib/org";
+import { readMapStyle } from "@/lib/preferences";
+import { REPORT_TYPE_HEX, type ReportType } from "@/lib/types";
+
+/** Un point de la carte du tableau de bord, quelle que soit sa source. */
+export interface PointCarte {
+  id: string;
+  source: SourceCarte;
+  type: ReportType;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * Forme de chaque source (la couleur reste celle du type, comme sur la
+ * carte publique) : rond = citoyen ; rond cerclé d'or = officiel
+ * « Vérifié » ; losange cerclé de blanc = privé. Mêmes formes dans la
+ * légende (FormeSource).
+ */
+export function htmlForme(source: SourceCarte, couleur: string, taille = 1): string {
+  const t = (n: number) => Math.round(n * taille);
+  if (source === "prive") {
+    return `<span style="display:block;width:${t(15)}px;height:${t(15)}px;margin:${t(4)}px;transform:rotate(45deg);background:${couleur};border:2px solid #fff;box-shadow:0 0 0 1.5px #081317"></span>`;
+  }
+  if (source === "officiel") {
+    return `<span style="display:block;width:${t(17)}px;height:${t(17)}px;margin:${t(3)}px;border-radius:50%;background:${couleur};border:3px solid #E8A33D;box-shadow:0 0 0 1.5px #081317"></span>`;
+  }
+  return `<span style="display:block;width:${t(13)}px;height:${t(13)}px;margin:${t(5)}px;border-radius:50%;background:${couleur};border:2px solid #081317"></span>`;
+}
+
+/** La même forme, en React, pour la légende et les listes. */
+export function FormeSource({ source, couleur = "#7FC9C4" }: { source: SourceCarte; couleur?: string }) {
+  return <span aria-hidden className="inline-block shrink-0" dangerouslySetInnerHTML={{ __html: htmlForme(source, couleur, 0.9) }} />;
+}
+
+/**
+ * Carte du tableau de bord d'une organisation : les trois sources
+ * superposées, chacune affichable ou non. Toucher un point le sélectionne
+ * (le détail s'affiche sous la carte, en React : aucun texte saisi par
+ * quelqu'un n'est mis dans la carte).
+ */
+export function CarteOrganisation({
+  points,
+  visibles,
+  selection,
+  onSelection,
+}: {
+  points: PointCarte[];
+  visibles: Record<SourceCarte, boolean>;
+  selection: string | null;
+  onSelection: (p: PointCarte | null) => void;
+}) {
+  const conteneur = useRef<HTMLDivElement>(null);
+  const leaflet = useRef<typeof Leaflet | null>(null);
+  const carte = useRef<Leaflet.Map | null>(null);
+  const couche = useRef<Leaflet.LayerGroup | null>(null);
+  const debrancher = useRef<(() => void) | null>(null);
+  const cadreFait = useRef(false);
+  const [prete, setPrete] = useState(false);
+  const onSelectionRef = useRef(onSelection);
+  onSelectionRef.current = onSelection;
+
+  useEffect(() => {
+    let annule = false;
+    (async () => {
+      const mod = await import("leaflet");
+      const L = ((mod as unknown as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet;
+      if (annule || !conteneur.current || carte.current) return;
+      const map = L.map(conteneur.current, { zoomControl: false, minZoom: 6 });
+      if (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) {
+        L.control.zoom({ position: "bottomright", zoomInTitle: "Zoomer", zoomOutTitle: "Dézoomer" }).addTo(map);
+      }
+      map.fitBounds(NC_BOUNDS, { padding: [8, 8] });
+      debrancher.current = poserFond(L, map, conteneur.current, readMapStyle());
+      map.on("click", () => onSelectionRef.current(null));
+      couche.current = L.layerGroup().addTo(map);
+      leaflet.current = L;
+      carte.current = map;
+      setPrete(true);
+      setTimeout(() => map.invalidateSize(), 200);
+    })();
+    return () => {
+      annule = true;
+      debrancher.current?.();
+      debrancher.current = null;
+      carte.current?.remove();
+      carte.current = null;
+      couche.current = null;
+      cadreFait.current = false;
+      setPrete(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    const L = leaflet.current;
+    const map = carte.current;
+    const groupe = couche.current;
+    if (!prete || !L || !map || !groupe) return;
+    groupe.clearLayers();
+    // Les privés par-dessus, puis les officiels, puis les citoyens.
+    const ordre: Record<SourceCarte, number> = { citoyen: 0, officiel: 1, prive: 2 };
+    const affiches = points.filter((p) => visibles[p.source]).sort((a, b) => ordre[a.source] - ordre[b.source]);
+    for (const p of affiches) {
+      const choisi = p.id === selection;
+      const html = htmlForme(p.source, REPORT_TYPE_HEX[p.type] ?? "#7FC9C4", choisi ? 1.35 : 1);
+      const taille = choisi ? 32 : 24;
+      L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: "", html, iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2] }),
+        keyboard: true,
+        zIndexOffset: choisi ? 1000 : ordre[p.source] * 100,
+      })
+        .on("click", (e: Leaflet.LeafletMouseEvent) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectionRef.current(p);
+        })
+        .addTo(groupe);
+    }
+    // Au premier affichage : cadrer sur les points privés s'il y en a.
+    if (!cadreFait.current && points.length > 0) {
+      const prives = points.filter((p) => p.source === "prive");
+      if (prives.length > 0) {
+        map.fitBounds(L.latLngBounds(prives.map((p) => [p.lat, p.lng] as [number, number])), {
+          padding: [40, 40],
+          maxZoom: 12,
+        });
+      }
+      cadreFait.current = true;
+    }
+  }, [prete, points, visibles, selection]);
+
+  return <div ref={conteneur} className="absolute inset-0 isolate" aria-label="Carte de l'organisation" />;
+}
