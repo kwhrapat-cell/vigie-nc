@@ -50,7 +50,8 @@ Le code est dans `vigie-nc/` (Root Directory Vercel).
 
 ```
 vigie-nc/
-  app/            écrans (/, /signaler, /relayer, /sos, /alertes, /historique, /profil, /contacts)
+  app/            écrans (/, /signaler, /relayer, /sos, /alertes, /historique, /profil, /contacts ;
+                  espace des organisations sous /org)
                   + /api/notifier (appelé par la base : envoie les alertes ; avec fin = true,
                     la « fin d'alerte », zone ou trajet) et /api/notif-test (essai
                     vers ce téléphone seulement ; kind « exemple » = alerte de danger
@@ -533,6 +534,14 @@ vigie-nc/
                      (ALERT_TYPES), source publique (nom de la commune pour un agent),
                      recherches du lieu avec la commune, ce qui manque avant de publier,
                      « jusqu'à 14:05 ». Limites alignées sur moderation_publier_officiel
+    org.ts           Vigie NC Organisations, logique pure (tests/org.test.ts) : adresse
+                     /org/<slug> (mêmes règles que la base, proposée depuis le nom),
+                     nom, rôles et catégories en français, code reçu par e-mail,
+                     retour après connexion (jamais hors de /org), erreurs lisibles
+    org-client.ts    connexion de l'espace /org : client Supabase À PART (clé du
+                     navigateur « vigie-nc-org ») pour ne JAMAIS remplacer ni effacer
+                     la session anonyme du citoyen ; code à 6 chiffres par e-mail
+                     (signInWithOtp / verifyOtp), mes organisations, création
     legal.ts         éditeur (Tramea Solutions, entreprise individuelle, RIDET
                      0 726 331.003, adresse et téléphone de l'avis RIDET du
                      29/10/2026), contact, hébergeurs, date des textes légaux
@@ -989,6 +998,20 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   compte). Sessions anonymes : `compte_requis`. Organisation « suspendu » :
   lecture seule ; « supprimee » : invisible. Relancer 05 après 02 ou 04
   (ils retirent les droits). Essais A0-A13 (`essais-acces-organisations.sql`).
+  CRÉATION RÉSERVÉE (étape 2a, migration 06, décision « 3b » de Patrice) :
+  pendant la phase pilote, seules les adresses de la table `org_createurs`
+  (ni lisible ni modifiable par l'appli) créent une organisation
+  (`org_peut_creer()`, erreur `creation_reservee`). Ajouter une adresse
+  dans l'éditeur SQL : `insert into org_createurs (email) values ('…');`.
+  Relancer 06 après 05 (05 remet la création ouverte). Essais C1-C5
+  (`essais-creation-reservee.sql`).
+  ESPACE CLIENT `/org` (étape 2a) : `/org/connexion` (e-mail puis code
+  reçu), `/org` (mes organisations ; « Créer » seulement si autorisé,
+  sinon lien vers l'équipe), `/org/nouvelle`, `/org/<slug>` (en-tête ;
+  tableau de bord aux étapes 2b/2c). Pages non référencées. Réglages
+  Supabase nécessaires : e-mails envoyés par Brevo (Authentication >
+  Emails > SMTP), modèle « Magic Link » contenant `{{ .Token }}` (le code),
+  inscriptions par e-mail autorisées.
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
