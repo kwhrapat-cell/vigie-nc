@@ -24,6 +24,7 @@ import {
   type StatutSignalement,
 } from "./org";
 import type { ReportType } from "./types";
+import { genreTerritoire, lireGeo, type Province, type Territoire, type TerritoireChoix } from "./territoire";
 import { getTurnstileToken, turnstileConfigured } from "./turnstile";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -105,18 +106,21 @@ export interface MonOrganisation {
   categorie: OrgCategorie;
   statut: OrgStatut;
   role: OrgRole;
+  /** Territoire officiel (étape 2d) : code de commune (988xx) ou province. */
+  commune_code: string | null;
+  province: Province | null;
 }
 
 interface LigneMembre {
   role: OrgRole;
-  organizations: { id: string; slug: string; nom: string; categorie: OrgCategorie; statut: OrgStatut } | null;
+  organizations: Omit<MonOrganisation, "role"> | null;
 }
 
 /** Les organisations dont je suis membre (la base ne montre que les miennes). */
 export async function mesOrganisations(moi: string): Promise<MonOrganisation[]> {
   const { data, error } = await requis()
     .from("memberships")
-    .select("role, organizations(id, slug, nom, categorie, statut)")
+    .select("role, organizations(id, slug, nom, categorie, statut, commune_code, province)")
     .eq("user_id", moi);
   if (error) throw error;
   return ((data ?? []) as unknown as LigneMembre[])
@@ -132,14 +136,47 @@ export async function peutCreer(): Promise<boolean> {
   return data === true;
 }
 
-export async function creerOrganisation(slug: string, nom: string, categorie: OrgCategorie): Promise<string> {
+/** Crée l'espace ; `territoire` : code de commune ou province (obligatoire pour ces catégories). */
+export async function creerOrganisation(
+  slug: string,
+  nom: string,
+  categorie: OrgCategorie,
+  territoire: string | null = null,
+): Promise<string> {
   const { data, error } = await requis().rpc("org_creer", {
     p_slug: slug.trim(),
     p_nom: nom.trim(),
     p_categorie: categorie,
+    p_territoire: genreTerritoire(categorie) ? territoire : null,
   });
   if (error) throw error;
   return data as string;
+}
+
+/** Communes et provinces proposées à la création (déjà prises : marquées). */
+export async function territoiresLibres(): Promise<{ communes: TerritoireChoix[]; provinces: TerritoireChoix[] }> {
+  const { data, error } = await requis().rpc("org_territoires_libres");
+  if (error) throw error;
+  const lignes = (data ?? []) as (TerritoireChoix & { genre: string })[];
+  const choix = (genre: string) =>
+    lignes
+      .filter((l) => l.genre === genre)
+      .map(({ code, nom, province, pris }) => ({ code, nom, province, pris }))
+      .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  return { communes: choix("commune"), provinces: choix("province") };
+}
+
+/** Contour du territoire de l'organisation (null : elle n'en a pas). */
+export async function territoireOrganisation(orgId: string): Promise<Territoire | null> {
+  const { data, error } = await requis().rpc("org_territoire", { p_org: orgId });
+  if (error) throw error;
+  if (!data || typeof data !== "object") return null;
+  const t = data as { genre?: unknown; code?: unknown; nom?: unknown; geo?: unknown };
+  const geo = lireGeo(t.geo);
+  if (!geo || (t.genre !== "commune" && t.genre !== "province") || typeof t.code !== "string" || typeof t.nom !== "string") {
+    return null;
+  }
+  return { genre: t.genre, code: t.code, nom: t.nom, geo };
 }
 
 /** Une de mes organisations par son adresse, avec mon rôle (null : pas membre ou introuvable). */

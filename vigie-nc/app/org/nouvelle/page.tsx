@@ -6,12 +6,15 @@ import { useEffect, useState } from "react";
 import { PrimaryButton } from "@/components/ui";
 import { CONTACT_MAILTO } from "@/lib/legal";
 import { CATEGORIES, erreurNom, erreurSlug, messageErreurOrg, slugDepuisNom, type OrgCategorie } from "@/lib/org";
-import { compteConnecte, creerOrganisation, peutCreer } from "@/lib/org-client";
+import { compteConnecte, creerOrganisation, peutCreer, territoiresLibres } from "@/lib/org-client";
+import { genreTerritoire, PROVINCES, type TerritoireChoix } from "@/lib/territoire";
 import { CHAMP, OrgCarte, OrgEntete } from "../OrgEntete";
 
 /**
  * Créer une organisation. Pendant la phase pilote, réservé aux adresses
  * autorisées par l'équipe (migration 06) : la base refuse les autres.
+ * Une commune ou une province choisit son territoire officiel (étape 2d) :
+ * un seul espace actif par commune ou province, vérifié par la base.
  */
 export default function NouvelleOrganisationPage() {
   const router = useRouter();
@@ -22,6 +25,11 @@ export default function NouvelleOrganisationPage() {
   const [categorie, setCategorie] = useState<OrgCategorie>("commune");
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [territoires, setTerritoires] = useState<{ communes: TerritoireChoix[]; provinces: TerritoireChoix[] } | null>(
+    null,
+  );
+  const [erreurTerritoires, setErreurTerritoires] = useState(false);
+  const [territoire, setTerritoire] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -30,21 +38,31 @@ export default function NouvelleOrganisationPage() {
         router.replace("/org/connexion?suite=/org/nouvelle");
         return;
       }
-      setAutorise(await peutCreer());
+      const ok = await peutCreer();
+      setAutorise(ok);
+      if (ok) {
+        territoiresLibres()
+          .then(setTerritoires)
+          .catch(() => setErreurTerritoires(true));
+      }
     })();
   }, [router]);
+
+  const genre = genreTerritoire(categorie);
+  const choix = genre === "commune" ? territoires?.communes : genre === "province" ? territoires?.provinces : undefined;
 
   const slugFinal = slugTouche ? slug : slugDepuisNom(nom);
   const errNom = nom ? erreurNom(nom) : null;
   const errSlug = slugFinal ? erreurSlug(slugFinal) : null;
-  const pret = !occupe && !erreurNom(nom) && !erreurSlug(slugFinal);
+  const territoireOk = !genre || (choix ?? []).some((t) => t.code === territoire && !t.pris);
+  const pret = !occupe && !erreurNom(nom) && !erreurSlug(slugFinal) && territoireOk;
 
   async function creer() {
     if (!pret) return;
     setOccupe(true);
     setErreur(null);
     try {
-      await creerOrganisation(slugFinal, nom, categorie);
+      await creerOrganisation(slugFinal, nom, categorie, genre ? territoire : null);
       router.replace(`/org/${slugFinal}`);
     } catch (e) {
       setErreur(messageErreurOrg(e, "Création impossible pour le moment. Réessayez."));
@@ -111,7 +129,10 @@ export default function NouvelleOrganisationPage() {
             <select
               id="org-categorie"
               value={categorie}
-              onChange={(e) => setCategorie(e.target.value as OrgCategorie)}
+              onChange={(e) => {
+                setCategorie(e.target.value as OrgCategorie);
+                setTerritoire("");
+              }}
               className={`${CHAMP} min-h-[48px]`}
             >
               {CATEGORIES.map((c) => (
@@ -120,6 +141,40 @@ export default function NouvelleOrganisationPage() {
                 </option>
               ))}
             </select>
+
+            {genre && (
+              <>
+                <label htmlFor="org-territoire" className="mt-4 block text-[14px] text-mist-dim">
+                  {genre === "commune" ? "Commune" : "Province"}
+                </label>
+                <select
+                  id="org-territoire"
+                  value={territoire}
+                  disabled={!choix}
+                  onChange={(e) => setTerritoire(e.target.value)}
+                  className={`${CHAMP} min-h-[48px]`}
+                >
+                  <option value="">{choix ? "Choisir…" : "Chargement…"}</option>
+                  {(choix ?? []).map((t) => (
+                    <option key={t.code} value={t.code} disabled={t.pris}>
+                      {t.nom}
+                      {genre === "commune" ? ` (${PROVINCES[t.province]})` : ""}
+                      {t.pris ? " — a déjà son espace" : ""}
+                    </option>
+                  ))}
+                </select>
+                {erreurTerritoires && (
+                  <p className="mt-1 text-[13.5px] text-danger">
+                    Liste indisponible. Vérifiez la connexion et rechargez la page.
+                  </p>
+                )}
+                <p className="mt-1 text-[13px] leading-relaxed text-mist-dim">
+                  L&apos;espace reçoit les limites officielles {genre === "commune" ? "de la commune" : "de ses communes"}{" "}
+                  : la carte s&apos;y cadre. Une seule organisation par {genre === "commune" ? "commune" : "province"} ;
+                  ce choix ne se change plus ensuite.
+                </p>
+              </>
+            )}
 
             {erreur && (
               <p className="mt-3 text-[14px] text-danger" role="alert">

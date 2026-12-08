@@ -52,7 +52,7 @@ begin
   -- C2 : adresse autorisée (majuscules ignorées) : création, propriétaire.
   perform pg_temp.etre(u_ok);
   if not org_peut_creer() then raise exception 'C2 échec : org_peut_creer faux pour une adresse autorisée'; end if;
-  v_org := org_creer('creation-essai-' || v_suffixe, 'Autorisée', 'commune');
+  v_org := org_creer('creation-essai-' || v_suffixe, 'Autorisée', 'autre');
   perform pg_temp.admin_base();
   if (select role from memberships where organization_id = v_org and user_id = u_ok) is distinct from 'owner' then
     raise exception 'C2 échec : le créateur n''est pas propriétaire';

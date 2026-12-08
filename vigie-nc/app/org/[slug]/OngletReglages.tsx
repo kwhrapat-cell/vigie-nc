@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
+import { libelleTerritoire, type Territoire } from "@/lib/territoire";
 import { CATEGORIES, erreurNom, messageErreurOrg, peutGererMembres, type OrgCategorie } from "@/lib/org";
 import { modifierOrganisation, quitter, type MonOrganisation } from "@/lib/org-client";
 import { CHAMP } from "../OrgEntete";
@@ -12,7 +13,17 @@ import { CHAMP } from "../OrgEntete";
  * /org/<slug> ne change pas), et quitter l'organisation (refusé par la
  * base si c'est le dernier propriétaire).
  */
-export function OngletReglages({ org, onModifie }: { org: MonOrganisation; onModifie: () => void }) {
+export function OngletReglages({
+  org,
+  territoire,
+  onModifie,
+}: {
+  org: MonOrganisation;
+  territoire?: Territoire | null;
+  onModifie: () => void;
+}) {
+  // Rattachée à une commune ou une province (étape 2d) : catégorie fixée.
+  const rattachee = Boolean(org.commune_code || org.province);
   const router = useRouter();
   const modifiable = peutGererMembres(org.role, org.statut);
   const [nom, setNom] = useState(org.nom);
@@ -74,7 +85,7 @@ export function OngletReglages({ org, onModifie }: { org: MonOrganisation; onMod
         <select
           id="reg-categorie"
           value={categorie}
-          disabled={!modifiable}
+          disabled={!modifiable || rattachee}
           onChange={(e) => setCategorie(e.target.value as OrgCategorie)}
           className={`${CHAMP} min-h-[48px] disabled:opacity-60`}
         >
@@ -84,6 +95,13 @@ export function OngletReglages({ org, onModifie }: { org: MonOrganisation; onMod
             </option>
           ))}
         </select>
+
+        {rattachee && (
+          <p className="mt-2 text-[13.5px] leading-relaxed text-mist-dim">
+            Territoire : {territoire ? libelleTerritoire(territoire) : "limites officielles"}, fixé à la création. Pour le
+            changer, écrivez à l&apos;équipe Vigie NC.
+          </p>
+        )}
 
         <p className="mt-4 text-[13.5px] text-mist-dim">
           Adresse : <span className="font-mono">vigie-nc.com/org/{org.slug}</span> (ne change pas)

@@ -205,3 +205,19 @@ test("org : erreurs des membres en clair", () => {
   assert.match(messageErreurOrg({ message: "dernier_proprietaire" }, "x"), /propriétaire/);
   assert.match(messageErreurOrg({ message: "invitation_invalide" }, "x"), /lien d'invitation/);
 });
+
+test("org : erreurs de territoire (étape 2d) traduites en français", () => {
+  assert.equal(codeErreurOrg({ message: "territoire_pris" }), "territoire_pris");
+  assert.equal(codeErreurOrg({ message: "territoire_inconnu" }), "territoire_inconnu");
+  assert.equal(codeErreurOrg({ message: "territoire_inattendu" }), "territoire_inattendu");
+  assert.equal(
+    codeErreurOrg({ code: "23514", message: 'new row for relation "organizations" violates check constraint "organizations_territoire_categorie"' }),
+    "territoire_fixe",
+  );
+  assert.equal(
+    codeErreurOrg({ code: "23505", message: 'duplicate key value violates unique constraint "organizations_une_par_commune"' }),
+    "territoire_pris",
+  );
+  assert.equal(codeErreurOrg({ code: "23505", message: 'duplicate key value violates unique constraint "organizations_slug_key"' }), "slug_pris");
+  assert.match(messageErreurOrg({ message: "territoire_pris" }, "x"), /déjà son espace/);
+});
