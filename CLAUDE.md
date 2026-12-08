@@ -542,7 +542,11 @@ vigie-nc/
                      navigateur « vigie-nc-org ») pour ne JAMAIS remplacer ni effacer
                      la session anonyme du citoyen ; code à 6 chiffres par e-mail
                      (signInWithOtp / verifyOtp), mes organisations, création ;
-                     signalements privés (lire, créer, statut, supprimer)
+                     signalements privés (lire, créer, statut, supprimer) ; membres
+                     et invitations ; territoire (liste à la création, contour)
+    territoire.ts    territoire officiel d'une commune ou province (étape 2d),
+                     logique pure (tests/territoire.test.ts) : point dans le
+                     territoire avec marge, emprise, lecture du GeoJSON, libellés
     legal.ts         éditeur (Tramea Solutions, entreprise individuelle, RIDET
                      0 726 331.003, adresse et téléphone de l'avis RIDET du
                      29/10/2026), contact, hébergeurs, date des textes légaux
@@ -1036,6 +1040,30 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   alignés sur org_inviter / org_changer_role / org_retirer_membre.
   `CarteOrganisation` : minuterie annulée et `stop()` au démontage
   (quitter l'onglet Carte pendant le chargement plantait Leaflet).
+  TERRITOIRES OFFICIELS (étape 2d, décision de Patrice du 08/12/2026 :
+  « une mairie a automatiquement sa délimitation, sans empiéter sur une
+  autre »). Migration 08 : table `communes_nc` (33 communes, code 988xx,
+  province sud / nord / iles ; Poya en province Nord), colonnes
+  `organizations.commune_code` / `province` choisies à la création
+  (`org_creer(p_slug, p_nom, p_categorie, p_territoire)`), jamais
+  modifiables depuis l'appli (pas de droit d'écriture sur ces colonnes) ;
+  UNE organisation active par commune et par province (index uniques) ;
+  `org_territoires_libres()` (liste à la création, comptes autorisés) ;
+  `org_territoire(p_org)` (contour GeoJSON, membres seulement ; province =
+  toutes ses communes). Scripts 09 (parties 1 à 6) : les limites, FICHIERS
+  GÉNÉRÉS par `supabase/outils/communes-nc.py` à partir du jeu
+  « communes-nc-limites-terrestres-simplifiees » de data.gouv.nc (Licence
+  Ouverte 2.0 : citer la source sous la carte, `SOURCE_LIMITES`) ; îlots
+  < 10 ha retirés, allègement commun à toutes les communes (frontières
+  identiques entre voisines), écart médian 6 m, 95 % < 40 m ; TWKB en
+  base64 pour tenir en 6 scripts de moins de 20 Ko. Essais T1-T7
+  `essais-territoires.sql`. Écran : choix de la commune ou province à la
+  création ; carte cadrée sur le territoire et contour tracé ; boutons
+  « Dans ma commune » / « Toute la Calédonie » (`dansTerritoire` de
+  lib/territoire.ts, marge de 300 m pour les routes de bord de mer) ;
+  catégorie figée dans Réglages. Les périmètres en CERCLE de /pro
+  (`perimetres`) restent inchangés : les remplacer par ces limites
+  demande l'accord de Patrice.
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).

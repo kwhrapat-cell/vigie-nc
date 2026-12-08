@@ -6,6 +6,7 @@ import { poserFond } from "@/lib/fond-carte";
 import { NC_BOUNDS } from "@/lib/map-styles";
 import type { SourceCarte } from "@/lib/org";
 import { readMapStyle } from "@/lib/preferences";
+import { emprise, type MultiPolygone } from "@/lib/territoire";
 import { REPORT_TYPE_HEX, type ReportType } from "@/lib/types";
 
 /** Un point de la carte du tableau de bord, quelle que soit sa source. */
@@ -43,14 +44,18 @@ export function FormeSource({ source, couleur = "#7FC9C4" }: { source: SourceCar
  * Carte du tableau de bord d'une organisation : les trois sources
  * superposées, chacune affichable ou non. Toucher un point le sélectionne
  * (le détail s'affiche sous la carte, en React : aucun texte saisi par
- * quelqu'un n'est mis dans la carte).
+ * quelqu'un n'est mis dans la carte). `contour` : territoire officiel de
+ * l'organisation (étape 2d) : tracé, et la carte s'y cadre ; null : aucun ;
+ * undefined : encore en chargement (le cadrage attend).
  */
 export function CarteOrganisation({
   points,
   visibles,
   selection,
   onSelection,
+  contour,
 }: {
+  contour?: MultiPolygone | null;
   points: PointCarte[];
   visibles: Record<SourceCarte, boolean>;
   selection: string | null;
@@ -60,6 +65,7 @@ export function CarteOrganisation({
   const leaflet = useRef<typeof Leaflet | null>(null);
   const carte = useRef<Leaflet.Map | null>(null);
   const couche = useRef<Leaflet.LayerGroup | null>(null);
+  const coucheContour = useRef<Leaflet.Polygon | null>(null);
   const debrancher = useRef<(() => void) | null>(null);
   const cadreFait = useRef(false);
   const [prete, setPrete] = useState(false);
@@ -98,6 +104,7 @@ export function CarteOrganisation({
       carte.current?.remove();
       carte.current = null;
       couche.current = null;
+      coucheContour.current = null;
       cadreFait.current = false;
       setPrete(false);
     };
@@ -127,8 +134,8 @@ export function CarteOrganisation({
         })
         .addTo(groupe);
     }
-    // Au premier affichage : cadrer sur les points privés s'il y en a.
-    if (!cadreFait.current && points.length > 0) {
+    // Au premier affichage, sans territoire : cadrer sur les points privés s'il y en a.
+    if (!cadreFait.current && contour === null && points.length > 0) {
       const prives = points.filter((p) => p.source === "prive");
       if (prives.length > 0) {
         map.fitBounds(L.latLngBounds(prives.map((p) => [p.lat, p.lng] as [number, number])), {
@@ -139,7 +146,31 @@ export function CarteOrganisation({
       }
       cadreFait.current = true;
     }
-  }, [prete, points, visibles, selection]);
+  }, [prete, points, visibles, selection, contour]);
+
+  // Contour du territoire, sous les points ; la carte s'y cadre une fois.
+  useEffect(() => {
+    const L = leaflet.current;
+    const map = carte.current;
+    if (!prete || !L || !map) return;
+    coucheContour.current?.remove();
+    coucheContour.current = null;
+    if (!contour || contour.length === 0) return;
+    const anneaux = contour.map((poly) => poly.map((anneau) => anneau.map(([lng, lat]) => [lat, lng] as [number, number])));
+    coucheContour.current = L.polygon(anneaux, {
+      color: "#7FC9C4",
+      weight: 2.5,
+      opacity: 0.9,
+      fillColor: "#7FC9C4",
+      fillOpacity: 0.05,
+      interactive: false,
+    }).addTo(map);
+    coucheContour.current.bringToBack();
+    if (!cadreFait.current) {
+      map.fitBounds(emprise(contour), { padding: [16, 16], animate: false });
+      cadreFait.current = true;
+    }
+  }, [prete, contour]);
 
   return <div ref={conteneur} className="absolute inset-0 isolate" aria-label="Carte de l'organisation" />;
 }

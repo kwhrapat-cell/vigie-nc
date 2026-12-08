@@ -24,10 +24,18 @@ import {
   monOrganisation,
   signalementsPrives,
   supprimerSignalementPrive,
+  territoireOrganisation,
   type MonOrganisation,
   type SignalementPrive,
 } from "@/lib/org-client";
 import { fetchNearby } from "@/lib/reports-api";
+import {
+  dansTerritoire,
+  libelleTerritoire,
+  SOURCE_LIMITES,
+  territoireARappeler,
+  type Territoire,
+} from "@/lib/territoire";
 import { REPORT_TYPE_LABELS, type Report } from "@/lib/types";
 import { OrgCarte, OrgEntete } from "../OrgEntete";
 import { FormulaireSignalement } from "./FormulaireSignalement";
@@ -65,6 +73,9 @@ export default function EspaceOrganisationPage() {
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  // Territoire officiel (étape 2d) : undefined = chargement, null = aucun.
+  const [territoire, setTerritoire] = useState<Territoire | null | undefined>(undefined);
+  const [seulementTerritoire, setSeulementTerritoire] = useState(true);
 
   useEffect(() => {
     let actif = true;
@@ -97,6 +108,19 @@ export default function EspaceOrganisationPage() {
   }, []);
 
   const orgId = org?.id;
+  const aTerritoire = Boolean(org?.commune_code || org?.province);
+  useEffect(() => {
+    if (!orgId) return;
+    if (!aTerritoire) {
+      setTerritoire(null);
+    } else {
+      // Contour indisponible (connexion) : la carte reste sur toute la Calédonie.
+      territoireOrganisation(orgId)
+        .then(setTerritoire)
+        .catch(() => setTerritoire(null));
+    }
+  }, [orgId, aTerritoire]);
+
   useEffect(() => {
     if (!orgId) return;
     chargerPrives(orgId);
@@ -117,8 +141,11 @@ export default function EspaceOrganisationPage() {
     for (const s of prives ?? []) {
       if (s.statut !== "resolu") p.push({ id: `prv-${s.id}`, source: "prive", type: s.type, lat: s.lat, lng: s.lng });
     }
+    // « Dans ma commune » : seulement les points du territoire (avec une marge
+    // pour les routes de bord de mer, les tracés étant simplifiés).
+    if (territoire && seulementTerritoire) return p.filter((x) => dansTerritoire(x.lat, x.lng, territoire.geo));
     return p;
-  }, [publics, prives]);
+  }, [publics, prives, territoire, seulementTerritoire]);
 
   const compte = useMemo(() => {
     const c: Record<SourceCarte, number> = { citoyen: 0, officiel: 0, prive: 0 };
@@ -200,7 +227,10 @@ export default function EspaceOrganisationPage() {
 
       <div className="mx-4 max-w-[48rem]">
         <h1 className="font-display text-[22px] font-bold leading-tight">{org.nom}</h1>
-        <p className="mt-0.5 text-[13.5px] text-mist-dim">{ligneRole(org.categorie, org.role)}</p>
+        <p className="mt-0.5 text-[13.5px] text-mist-dim">
+          {ligneRole(org.categorie, org.role)}
+          {territoire && territoireARappeler(org.nom, territoire) ? ` · ${libelleTerritoire(territoire)}` : ""}
+        </p>
         {org.statut === "suspendu" && (
           <p className="mt-3 rounded-lg border border-ochre/40 bg-ochre/10 px-3 py-2 text-[14px] text-ochre">
             Espace suspendu : consultation seulement. Contactez l&apos;équipe Vigie NC.
@@ -239,6 +269,33 @@ export default function EspaceOrganisationPage() {
 
         {onglet === "carte" && (
           <section className="mt-3">
+            {territoire && (
+              <div className="mb-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Étendue de la carte">
+                {(
+                  [
+                    [true, territoire.genre === "commune" ? "Dans ma commune" : "Dans ma province"],
+                    [false, "Toute la Calédonie"],
+                  ] as [boolean, string][]
+                ).map(([valeur, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={seulementTerritoire === valeur}
+                    onClick={() => {
+                      setSeulementTerritoire(valeur);
+                      setSelection(null);
+                    }}
+                    className={`min-h-[44px] rounded-xl border px-2 text-[13.5px] font-semibold ${
+                      seulementTerritoire === valeur
+                        ? "border-lagoon bg-lagoon/10 text-mist"
+                        : "border-line bg-panel text-mist-dim"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2" aria-label="Sources affichées">
               {SOURCES_CARTE.map((s) => (
                 <button
@@ -262,8 +319,10 @@ export default function EspaceOrganisationPage() {
                 visibles={visibles}
                 selection={selection?.id ?? null}
                 onSelection={setSelection}
+                contour={territoire === undefined ? undefined : (territoire?.geo ?? null)}
               />
             </div>
+            {territoire && <p className="mt-1 text-[12px] text-mist-dim">{SOURCE_LIMITES}</p>}
             {erreurPublics && (
               <p className="mt-2 text-[13.5px] text-mist-dim">
                 Points publics indisponibles pour le moment (connexion ?). Vos signalements privés restent affichés.
@@ -402,7 +461,7 @@ export default function EspaceOrganisationPage() {
         )}
 
         {onglet === "membres" && <OngletMembres org={org} onMonRoleChange={() => setVersion((v) => v + 1)} />}
-        {onglet === "reglages" && <OngletReglages org={org} onModifie={() => setVersion((v) => v + 1)} />}
+        {onglet === "reglages" && <OngletReglages org={org} territoire={territoire} onModifie={() => setVersion((v) => v + 1)} />}
       </div>
     </main>
   );

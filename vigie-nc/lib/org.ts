@@ -113,6 +113,10 @@ const MESSAGES: Record<string, string> = {
   email_invalide: "Adresse e-mail invalide.",
   reseau: "Pas de connexion : vérifiez le réseau et réessayez.",
   hors_nc: "Le point doit être en Nouvelle-Calédonie.",
+  territoire_pris: "Cette commune (ou province) a déjà son espace. Écrivez à l'équipe Vigie NC en cas d'erreur.",
+  territoire_inconnu: "Choisissez la commune (ou la province) de l'espace.",
+  territoire_inattendu: "Seuls les espaces de commune ou de province ont un territoire.",
+  territoire_fixe: "Un espace rattaché à une commune ou une province garde sa catégorie.",
 };
 
 /**
@@ -137,12 +141,17 @@ export function codeErreurOrg(err: unknown): string {
     "invitation_invalide",
     "role_interdit",
     "trop_d_invitations",
+    "territoire_pris",
+    "territoire_inconnu",
+    "territoire_inattendu",
   ]) {
     if (message.includes(c)) return c;
   }
   // Refus des règles d'accès (RLS) : rôle insuffisant ou organisation suspendue.
   if (code === "42501" || /row-level security|permission denied/i.test(message)) return "acces_refuse";
   if (/org_signalements_en_nc/.test(message)) return "hors_nc";
+  if (/organizations_territoire_categorie/.test(message)) return "territoire_fixe";
+  if (/organizations_une_par_(commune|province)/.test(message)) return "territoire_pris";
   if (code === "23505" || /organizations_slug_key/.test(message)) return "slug_pris";
   if (/organizations_slug_(format|reserve)/.test(message)) return "slug_invalide";
   if (/organizations_nom_longueur/.test(message)) return "nom_invalide";
