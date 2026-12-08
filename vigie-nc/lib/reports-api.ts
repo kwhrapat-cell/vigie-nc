@@ -5,6 +5,7 @@
 // session anonyme du téléphone (lib/session.ts) ; sinon, par le mode démo
 // en mémoire (lib/demo-store.ts).
 
+import { ALERT_RADII_KM, type AlertRadiusKm } from "./alertes-rayon";
 import { supabase } from "./supabase";
 import { getDeviceId } from "./device-id";
 import { ensureSession } from "./session";
@@ -934,13 +935,13 @@ export async function modAlarmDisable(code: string, endpoint: string): Promise<v
 }
 
 // ---------------------------------------------------------------------
-// Alertes sur le téléphone (notifications) : un lieu arrondi à ~1 km,
-// une distance (3, 5 ou 10 km) et un nom facultatif (« Maison »).
+// Alertes sur le téléphone (notifications) : un lieu arrondi à ~1 km
+// (~100 m pour 1 km), une distance (1, 3, 5 ou 10 km) et un nom
+// facultatif (« Maison »).
 // L'adresse d'envoi vient du navigateur (Google, Apple, Mozilla…).
 // ---------------------------------------------------------------------
 
-export type AlertRadiusKm = 3 | 5 | 10;
-export const ALERT_RADII_KM: AlertRadiusKm[] = [3, 5, 10];
+export { ALERT_RADII_KM, arrondiAlerte, type AlertRadiusKm } from "./alertes-rayon";
 
 export interface AlertZone {
   lat: number;

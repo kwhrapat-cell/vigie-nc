@@ -1040,6 +1040,12 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   alignés sur org_inviter / org_changer_role / org_retirer_membre.
   `CarteOrganisation` : minuterie annulée et `stop()` au démontage
   (quitter l'onglet Carte pendant le chargement plantait Leaflet).
+  ALERTES À 1 KM (étape 3a, migration 10, décision de Patrice du
+  08/12/2026) : distances 1, 3, 5 ou 10 km (`lib/alertes-rayon.ts`) ;
+  pour 1 km SEULEMENT, le lieu est gardé arrondi à ~100 m (3 décimales,
+  `arrondiAlerte`, même règle que `notif_abonner`), sinon ~1 km comme
+  avant ; page Confidentialité mise à jour. Retour arrière : les abonnés
+  à 1 km passent à 3 km.
   TERRITOIRES OFFICIELS (étape 2d, décision de Patrice du 08/12/2026 :
   « une mairie a automatiquement sa délimitation, sans empiéter sur une
   autre »). Migration 08 : table `communes_nc` (33 communes, code 988xx,

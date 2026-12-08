@@ -176,7 +176,9 @@ export default function ConfidentialitePage() {
       <LegalSection title="Les alertes (si tu les actives)">
         <LegalList>
           <li>
-            Sont enregistrés : le lieu choisi, <strong>arrondi à environ 1 km</strong>, la distance (3, 5 ou 10 km),
+            Sont enregistrés : le lieu choisi, <strong>arrondi à environ 1 km</strong>{" "}(à environ 100 m si tu
+            choisis d&apos;être prévenu à 1 km, sinon cette distance n&apos;aurait pas de sens), la distance (1, 3, 5
+            ou 10 km),
             le nom que tu lui donnes si tu en mets un, et l&apos;adresse d&apos;envoi créée par ton navigateur. Rien
             qui dise qui tu es.
           </li>
