@@ -27,7 +27,7 @@ returns text language sql as $$
     (select code from communes_nc c where not exists
        (select 1 from organizations o where o.commune_code = c.code and o.statut = 'actif') order by code limit 1)
   else
-    (select p from unnest(array['iles', 'nord', 'sud']) p where not exists
+    (select p from unnest(array['sud', 'nord', 'iles']) p where not exists
        (select 1 from organizations o where o.province = p and o.statut = 'actif') limit 1)
   end
 $$;
@@ -46,6 +46,7 @@ declare
   v_prov uuid;
   v_btp uuid;
   v_n int;
+  v_attendu int := (select count(*) from communes_nc) + 3;
   v_j json;
 begin
   -- T1 : les 33 communes, valides, dans la bonne province, sans
@@ -129,7 +130,7 @@ begin
   -- prise apparaît « pris ».
   perform pg_temp.etre(u3);
   select count(*) into v_n from org_territoires_libres();
-  if v_n <> 36 then raise exception 'T3 échec : % territoires au lieu de 36', v_n; end if;
+  if v_n <> v_attendu then raise exception 'T3 échec : % territoires au lieu de %', v_n, v_attendu; end if;
   if not (select pris from org_territoires_libres() where genre = 'commune' and code = v_commune)
      or not (select pris from org_territoires_libres() where genre = 'province' and code = v_province) then
     raise exception 'T3 échec : territoire pris affiché libre';
