@@ -1025,6 +1025,17 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   directes sur `org_signalements` (lib/org-client.ts) ; une mise à jour
   ou suppression qui ne touche aucune ligne = refus (`acces_refuse`).
   Ligne de rôle : « Commune — vous êtes propriétaire » (`ligneRole`).
+  MEMBRES ET INVITATIONS (étape 2c, migration 07 `org_membres(p_org)` :
+  adresse e-mail et rôle des membres, pour les membres seulement ; essais
+  M1-M4 `essais-membres.sql`). Onglets Membres (inviter par un LIEN que
+  l'admin envoie lui-même, décision « 2a » de Patrice : jeton montré une
+  seule fois, `/org/invitation?jeton=…` ; invitations en attente ; changer
+  un rôle ; retirer) et Réglages (nom, catégorie ; l'adresse ne change pas ;
+  quitter). Droits de l'écran : `peutGererMembres`, `rolesInvitables`
+  (jamais owner), `rolesAttribuables`, `peutRetirerMembre` (lib/org.ts),
+  alignés sur org_inviter / org_changer_role / org_retirer_membre.
+  `CarteOrganisation` : minuterie annulée et `stop()` au démontage
+  (quitter l'onglet Carte pendant le chargement plantait Leaflet).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).

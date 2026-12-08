@@ -31,8 +31,10 @@ import { fetchNearby } from "@/lib/reports-api";
 import { REPORT_TYPE_LABELS, type Report } from "@/lib/types";
 import { OrgCarte, OrgEntete } from "../OrgEntete";
 import { FormulaireSignalement } from "./FormulaireSignalement";
+import { OngletMembres } from "./OngletMembres";
+import { OngletReglages } from "./OngletReglages";
 
-type Onglet = "carte" | "prives";
+type Onglet = "carte" | "prives" | "membres" | "reglages";
 
 const COULEUR_STATUT: Record<StatutSignalement, string> = {
   ouvert: "border-danger/50 text-danger",
@@ -43,7 +45,7 @@ const COULEUR_STATUT: Record<StatutSignalement, string> = {
 /**
  * Tableau de bord d'une organisation (étape 2b) : carte des trois sources
  * (citoyens, officiels « Vérifié », privés) et signalements privés.
- * Membres et paramètres : étape 2c. La base ne montre l'organisation qu'à
+ * Onglets Membres et Réglages : étape 2c. La base ne montre l'organisation qu'à
  * ses membres, et décide de chaque écriture (l'écran ne fait que masquer).
  */
 export default function EspaceOrganisationPage() {
@@ -62,6 +64,7 @@ export default function EspaceOrganisationPage() {
   const [formulaire, setFormulaire] = useState(false);
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let actif = true;
@@ -82,7 +85,7 @@ export default function EspaceOrganisationPage() {
     return () => {
       actif = false;
     };
-  }, [router, slug]);
+  }, [router, slug, version]);
 
   const chargerPrives = useCallback(async (orgId: string) => {
     try {
@@ -93,14 +96,15 @@ export default function EspaceOrganisationPage() {
     }
   }, []);
 
+  const orgId = org?.id;
   useEffect(() => {
-    if (!org) return;
-    chargerPrives(org.id);
+    if (!orgId) return;
+    chargerPrives(orgId);
     // Points publics de toute la Calédonie (même lecture que la carte publique).
     fetchNearby(null, 0)
       .then((r) => setPublics(r))
       .catch(() => setErreurPublics(true));
-  }, [org, chargerPrives]);
+  }, [orgId, chargerPrives]);
 
   const points = useMemo<PointCarte[]>(() => {
     const p: PointCarte[] = publics.map((r) => ({
@@ -203,11 +207,13 @@ export default function EspaceOrganisationPage() {
           </p>
         )}
 
-        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-2 gap-2">
+        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-4 gap-1.5">
           {(
             [
               ["carte", "Carte"],
-              ["prives", `Signalements privés${prives ? ` (${nbPrivesOuverts})` : ""}`],
+              ["prives", `Privés${prives ? ` (${nbPrivesOuverts})` : ""}`],
+              ["membres", "Membres"],
+              ["reglages", "Réglages"],
             ] as [Onglet, string][]
           ).map(([id, label]) => (
             <button
@@ -216,7 +222,7 @@ export default function EspaceOrganisationPage() {
               role="tab"
               aria-selected={onglet === id}
               onClick={() => setOnglet(id)}
-              className={`min-h-[44px] rounded-xl border px-2 text-[14px] font-semibold ${
+              className={`min-h-[44px] rounded-xl border px-1 text-[13px] font-semibold ${
                 onglet === id ? "border-lagoon bg-lagoon/10 text-mist" : "border-line bg-panel text-mist-dim"
               }`}
             >
@@ -395,9 +401,8 @@ export default function EspaceOrganisationPage() {
           </section>
         )}
 
-        <p className="mt-6 text-[13px] text-mist-dim">
-          Bientôt ici : les membres et les invitations, puis les paramètres de l&apos;espace.
-        </p>
+        {onglet === "membres" && <OngletMembres org={org} onMonRoleChange={() => setVersion((v) => v + 1)} />}
+        {onglet === "reglages" && <OngletReglages org={org} onModifie={() => setVersion((v) => v + 1)} />}
       </div>
     </main>
   );
