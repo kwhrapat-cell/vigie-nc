@@ -34,19 +34,27 @@ begin
   if not (select relrowsecurity from pg_class where oid = 'public.org_signalements'::regclass) then
     raise exception 'S1 échec : RLS non activée';
   end if;
-  foreach v_role in array array['anon', 'authenticated'] loop
-    foreach v_droit in array array['select', 'insert', 'update', 'delete',
-                                    'truncate', 'references', 'trigger'] loop
-      if has_table_privilege(v_role, 'public.org_signalements', v_droit) then
-        raise exception 'S1 échec : % a le droit %', v_role, v_droit;
-      end if;
-    end loop;
+  -- anon : rien. authenticated : lecture filtrée, suppression filtrée,
+  -- création et modification colonne par colonne seulement (étape 1c).
+  foreach v_droit in array array['select', 'insert', 'update', 'delete',
+                                  'truncate', 'references', 'trigger'] loop
+    if has_table_privilege('anon', 'public.org_signalements', v_droit) then
+      raise exception 'S1 échec : anon a le droit %', v_droit;
+    end if;
+    if v_droit not in ('select', 'delete')
+       and has_table_privilege('authenticated', 'public.org_signalements', v_droit) then
+      raise exception 'S1 échec : authenticated a le droit % sur toute la table', v_droit;
+    end if;
   end loop;
+  if has_column_privilege('authenticated', 'public.org_signalements', 'organization_id', 'update')
+     or has_column_privilege('authenticated', 'public.org_signalements', 'created_by', 'update') then
+    raise exception 'S1 échec : organisation ou auteur modifiable';
+  end if;
   begin
     set local role authenticated;
-    perform 1 from org_signalements;
-    raise exception 'S1 échec : lisible par une session de l''appli';
-  exception when insufficient_privilege then null;
+    select count(*) into v_n from org_signalements;
+    if v_n <> 0 then raise exception 'S1 échec : signalements visibles sans être membre'; end if;
+    reset role;
   end;
   begin
     set local role anon;

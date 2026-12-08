@@ -974,6 +974,21 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   Android, les chiffres ni les alertes ; pas de « sos » ; position en
   Calédonie (`vigie_dans_nc`), `geom` calculée par la base ; verrouillée
   pour l'appli jusqu'à l'étape 1c. Essais S1-S6 (`essais-org-signalements.sql`).
+  RÈGLES D'ACCÈS (étape 1c, migration 05, tableau validé par Patrice le
+  08/12/2026) : lecture filtrée par RLS (`org_est_membre`, `org_role_de`,
+  `org_peut` = rôle + organisation active) ; owner/admin/operator créent et
+  modifient les signalements privés, operator ne supprime que les siens ;
+  abonnement et invitations visibles par owner/admin seulement ; aucune
+  écriture directe sur memberships/invitations/subscriptions : actions
+  `org_creer` (3 par jour), `org_inviter` (renvoie le jeton, empreinte
+  seule gardée, 50 en attente), `org_retirer_invitation`,
+  `org_accepter_invitation` (même adresse e-mail, une fois, ni expirée ni
+  retirée), `org_changer_role` / `org_retirer_membre` (admin : jamais un
+  owner), `org_quitter` ; toujours un propriétaire
+  (`trg_org_garder_un_proprietaire`, sauf suppression d'organisation ou de
+  compte). Sessions anonymes : `compte_requis`. Organisation « suspendu » :
+  lecture seule ; « supprimee » : invisible. Relancer 05 après 02 ou 04
+  (ils retirent les droits). Essais A0-A13 (`essais-acces-organisations.sql`).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
