@@ -51,7 +51,7 @@ begin
 
   -- A0 : créer une organisation (le créateur devient propriétaire).
   perform pg_temp.etre(a_own);
-  v_a := org_creer('acces-essai-a', 'Organisation A', 'commune');
+  v_a := org_creer('acces-essai-a', 'Organisation A', 'autre');
   perform pg_temp.etre(b_own);
   v_b := org_creer('acces-essai-b', 'Organisation B', 'btp');
   perform pg_temp.admin_base();
