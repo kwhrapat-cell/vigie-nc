@@ -62,3 +62,9 @@ create table if not exists storage.objects (
   created_at timestamptz not null default now()
 );
 alter table storage.objects enable row level security;
+
+-- Comme Supabase : les nouvelles tables et fonctions du schéma public
+-- reçoivent par défaut tous les droits pour anon et authenticated. Les
+-- scripts doivent donc les retirer eux-mêmes (sinon les essais échouent).
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;
