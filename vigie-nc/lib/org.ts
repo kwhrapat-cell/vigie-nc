@@ -112,6 +112,7 @@ const MESSAGES: Record<string, string> = {
   trop_de_demandes: "Trop de demandes : attendez quelques minutes avant de redemander un code.",
   email_invalide: "Adresse e-mail invalide.",
   reseau: "Pas de connexion : vérifiez le réseau et réessayez.",
+  hors_nc: "Le point doit être en Nouvelle-Calédonie.",
 };
 
 /**
@@ -130,6 +131,9 @@ export function codeErreurOrg(err: unknown): string {
   for (const c of ["acces_refuse", "compte_requis", "creation_reservee", "trop_de_creations"]) {
     if (message.includes(c)) return c;
   }
+  // Refus des règles d'accès (RLS) : rôle insuffisant ou organisation suspendue.
+  if (code === "42501" || /row-level security|permission denied/i.test(message)) return "acces_refuse";
+  if (/org_signalements_en_nc/.test(message)) return "hors_nc";
   if (code === "23505" || /organizations_slug_key/.test(message)) return "slug_pris";
   if (/organizations_slug_(format|reserve)/.test(message)) return "slug_invalide";
   if (/organizations_nom_longueur/.test(message)) return "nom_invalide";
@@ -144,4 +148,84 @@ export function codeErreurOrg(err: unknown): string {
 
 export function messageErreurOrg(err: unknown, repli: string): string {
   return MESSAGES[codeErreurOrg(err)] ?? repli;
+}
+
+// ---------------------------------------------------------------------
+// Tableau de bord (étape 2b) : rôle affiché, signalements privés, sources
+// ⚠️ Droits alignés sur les règles de la base (migration 05) : l'écran ne
+// fait que masquer les boutons, la base décide.
+// ---------------------------------------------------------------------
+
+/** « Commune — vous êtes propriétaire » (catégorie et rôle sans confusion). */
+export function ligneRole(categorie: string, role: OrgRole): string {
+  return `${libelleCategorie(categorie)} — vous êtes ${ROLE_LIBELLES[role].toLowerCase()}`;
+}
+
+/** Créer et modifier un signalement privé : owner, admin, operator, organisation active. */
+export function peutEcrireSignalement(role: OrgRole, statut: OrgStatut): boolean {
+  return statut === "actif" && role !== "viewer";
+}
+
+/** Supprimer : owner et admin tous ; operator seulement les siens. */
+export function peutSupprimerSignalement(role: OrgRole, statut: OrgStatut, estAuteur: boolean): boolean {
+  if (statut !== "actif") return false;
+  if (role === "owner" || role === "admin") return true;
+  return role === "operator" && estAuteur;
+}
+
+export type StatutSignalement = "ouvert" | "en_cours" | "resolu";
+
+export const STATUTS_SIGNALEMENT: { id: StatutSignalement; label: string }[] = [
+  { id: "ouvert", label: "Ouvert" },
+  { id: "en_cours", label: "En cours" },
+  { id: "resolu", label: "Résolu" },
+];
+
+export function libelleStatut(s: StatutSignalement): string {
+  return STATUTS_SIGNALEMENT.find((x) => x.id === s)?.label ?? "Ouvert";
+}
+
+/** Champs à écrire pour changer de statut (la base exige resolu_le si et seulement si « resolu »). */
+export function champsStatut(s: StatutSignalement, maintenant = new Date()): { statut: StatutSignalement; resolu_le: string | null } {
+  return { statut: s, resolu_le: s === "resolu" ? maintenant.toISOString() : null };
+}
+
+/** Les trois sources de la carte du tableau de bord. */
+export type SourceCarte = "citoyen" | "officiel" | "prive";
+
+export const SOURCES_CARTE: { id: SourceCarte; label: string; aide: string }[] = [
+  { id: "citoyen", label: "Citoyens", aide: "Signalements publics de la carte Vigie NC" },
+  { id: "officiel", label: "Officiels « Vérifié »", aide: "Points publiés par une commune ou l'équipe" },
+  { id: "prive", label: "Privés", aide: "Signalements de votre organisation, visibles de ses membres seulement" },
+];
+
+/** Un point public est « officiel » s'il porte une source vérifiée. */
+export function sourcePublique(officialSource: string | null | undefined): Exclude<SourceCarte, "prive"> {
+  return officialSource && officialSource.trim() ? "officiel" : "citoyen";
+}
+
+export const SIG_LIEU_MAX = 120;
+export const SIG_DESCRIPTION_MAX = 1000;
+
+export interface BrouillonSignalement {
+  type: string | null;
+  position: { lat: number; lng: number } | null;
+  lieu: string;
+  description: string;
+}
+
+/** Ce qui manque avant d'enregistrer (null : prêt). Mêmes limites que la table org_signalements. */
+export function manqueSignalement(b: BrouillonSignalement): string | null {
+  if (!b.type) return "Choisissez le type.";
+  if (b.type === "sos") return "Le type SOS n'existe pas pour les signalements privés.";
+  if (!b.position) return "Placez le point sur la carte.";
+  const { lat, lng } = b.position;
+  if (!(lat >= -23.2 && lat <= -19.0 && lng >= 163.0 && lng <= 168.6)) {
+    return "Le point doit être en Nouvelle-Calédonie.";
+  }
+  if (b.lieu.trim().length > SIG_LIEU_MAX) return `Lieu : ${SIG_LIEU_MAX} caractères au plus.`;
+  if (b.description.trim().length > SIG_DESCRIPTION_MAX) {
+    return `Description : ${SIG_DESCRIPTION_MAX} caractères au plus.`;
+  }
+  return null;
 }

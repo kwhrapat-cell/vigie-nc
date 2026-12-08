@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CONTACT_MAILTO } from "@/lib/legal";
-import { libelleCategorie, messageErreurOrg, ROLE_LIBELLES } from "@/lib/org";
+import { ligneRole, messageErreurOrg } from "@/lib/org";
 import { compteConnecte, deconnecter, mesOrganisations, peutCreer, type MonOrganisation } from "@/lib/org-client";
 import { OrgCarte, OrgEntete } from "./OrgEntete";
 
@@ -76,7 +76,7 @@ export default function MesOrganisationsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-display font-semibold text-[15.5px] truncate">{o.nom}</p>
                     <p className="text-[13px] text-mist-dim">
-                      {libelleCategorie(o.categorie)} · {ROLE_LIBELLES[o.role]}
+                      {ligneRole(o.categorie, o.role)}
                       {o.statut === "suspendu" && <span className="text-ochre"> · suspendue</span>}
                     </p>
                   </div>

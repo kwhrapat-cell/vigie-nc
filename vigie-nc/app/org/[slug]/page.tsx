@@ -2,23 +2,66 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { libelleCategorie, messageErreurOrg, ROLE_LIBELLES } from "@/lib/org";
-import { compteConnecte, monOrganisation, type MonOrganisation } from "@/lib/org-client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CarteOrganisation, FormeSource, type PointCarte } from "@/components/CarteOrganisation";
+import { PrimaryButton, TypeTile } from "@/components/ui";
+import { formatAge } from "@/lib/geo";
+import {
+  libelleStatut,
+  ligneRole,
+  messageErreurOrg,
+  peutEcrireSignalement,
+  peutSupprimerSignalement,
+  sourcePublique,
+  SOURCES_CARTE,
+  STATUTS_SIGNALEMENT,
+  type SourceCarte,
+  type StatutSignalement,
+} from "@/lib/org";
+import {
+  changerStatutSignalement,
+  compteConnecte,
+  monOrganisation,
+  signalementsPrives,
+  supprimerSignalementPrive,
+  type MonOrganisation,
+  type SignalementPrive,
+} from "@/lib/org-client";
+import { fetchNearby } from "@/lib/reports-api";
+import { REPORT_TYPE_LABELS, type Report } from "@/lib/types";
 import { OrgCarte, OrgEntete } from "../OrgEntete";
+import { FormulaireSignalement } from "./FormulaireSignalement";
+
+type Onglet = "carte" | "prives";
+
+const COULEUR_STATUT: Record<StatutSignalement, string> = {
+  ouvert: "border-danger/50 text-danger",
+  en_cours: "border-ochre/50 text-ochre",
+  resolu: "border-lagoon/50 text-lagoon",
+};
 
 /**
- * Espace d'une organisation. Étape 2a : en-tête (nom, catégorie, mon rôle).
- * Le tableau de bord (carte à 3 sources, signalements privés, membres)
- * arrive aux étapes 2b et 2c. La base ne montre l'organisation qu'à ses
- * membres : pour les autres, elle « n'existe pas ».
+ * Tableau de bord d'une organisation (étape 2b) : carte des trois sources
+ * (citoyens, officiels « Vérifié », privés) et signalements privés.
+ * Membres et paramètres : étape 2c. La base ne montre l'organisation qu'à
+ * ses membres, et décide de chaque écriture (l'écran ne fait que masquer).
  */
 export default function EspaceOrganisationPage() {
   const router = useRouter();
   const params = useParams<{ slug: string }>();
   const slug = typeof params?.slug === "string" ? params.slug : "";
+  const [moi, setMoi] = useState<string | null>(null);
   const [org, setOrg] = useState<MonOrganisation | null | undefined>(undefined);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [onglet, setOnglet] = useState<Onglet>("carte");
+  const [publics, setPublics] = useState<Report[]>([]);
+  const [erreurPublics, setErreurPublics] = useState(false);
+  const [prives, setPrives] = useState<SignalementPrive[] | null>(null);
+  const [visibles, setVisibles] = useState<Record<SourceCarte, boolean>>({ citoyen: true, officiel: true, prive: true });
+  const [selection, setSelection] = useState<PointCarte | null>(null);
+  const [formulaire, setFormulaire] = useState(false);
+  const [actionEnCours, setActionEnCours] = useState<string | null>(null);
+  const [erreurAction, setErreurAction] = useState<string | null>(null);
 
   useEffect(() => {
     let actif = true;
@@ -28,6 +71,7 @@ export default function EspaceOrganisationPage() {
         router.replace(`/org/connexion?suite=/org/${encodeURIComponent(slug)}`);
         return;
       }
+      setMoi(compte.id);
       try {
         const o = await monOrganisation(slug, compte.id);
         if (actif) setOrg(o);
@@ -40,48 +84,322 @@ export default function EspaceOrganisationPage() {
     };
   }, [router, slug]);
 
+  const chargerPrives = useCallback(async (orgId: string) => {
+    try {
+      setPrives(await signalementsPrives(orgId));
+    } catch (e) {
+      setErreurAction(messageErreurOrg(e, "Impossible de charger les signalements privés."));
+      setPrives([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!org) return;
+    chargerPrives(org.id);
+    // Points publics de toute la Calédonie (même lecture que la carte publique).
+    fetchNearby(null, 0)
+      .then((r) => setPublics(r))
+      .catch(() => setErreurPublics(true));
+  }, [org, chargerPrives]);
+
+  const points = useMemo<PointCarte[]>(() => {
+    const p: PointCarte[] = publics.map((r) => ({
+      id: `pub-${r.id}`,
+      source: sourcePublique(r.officialSource),
+      type: r.type,
+      lat: r.lat,
+      lng: r.lng,
+    }));
+    for (const s of prives ?? []) {
+      if (s.statut !== "resolu") p.push({ id: `prv-${s.id}`, source: "prive", type: s.type, lat: s.lat, lng: s.lng });
+    }
+    return p;
+  }, [publics, prives]);
+
+  const compte = useMemo(() => {
+    const c: Record<SourceCarte, number> = { citoyen: 0, officiel: 0, prive: 0 };
+    for (const p of points) c[p.source] += 1;
+    return c;
+  }, [points]);
+
+  async function changerStatut(s: SignalementPrive, statut: StatutSignalement) {
+    if (!org || s.statut === statut) return;
+    setActionEnCours(s.id);
+    setErreurAction(null);
+    try {
+      await changerStatutSignalement(s.id, statut);
+      await chargerPrives(org.id);
+    } catch (e) {
+      setErreurAction(messageErreurOrg(e, "Modification impossible. Réessayez."));
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  async function supprimer(s: SignalementPrive) {
+    if (!org) return;
+    if (!window.confirm("Supprimer définitivement ce signalement privé ?")) return;
+    setActionEnCours(s.id);
+    setErreurAction(null);
+    try {
+      await supprimerSignalementPrive(s.id);
+      if (selection?.id === `prv-${s.id}`) setSelection(null);
+      await chargerPrives(org.id);
+    } catch (e) {
+      setErreurAction(messageErreurOrg(e, "Suppression impossible. Réessayez."));
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  if (erreur || org === undefined || org === null) {
+    return (
+      <main className="min-h-[100dvh] pb-10">
+        <OrgEntete />
+        <OrgCarte>
+          {erreur && (
+            <p className="text-[14px] text-danger" role="alert">
+              {erreur}
+            </p>
+          )}
+          {!erreur && org === undefined && <p className="text-[14.5px] text-mist-dim">Chargement…</p>}
+          {org === null && (
+            <>
+              <h1 className="font-display text-[20px] font-bold">Espace introuvable</h1>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-mist-dim">
+                Cette organisation n&apos;existe pas, ou vous n&apos;en êtes pas membre.{" "}
+                <Link href="/org" className="text-lagoon underline">
+                  Mes organisations
+                </Link>
+              </p>
+            </>
+          )}
+        </OrgCarte>
+      </main>
+    );
+  }
+
+  const ecriture = peutEcrireSignalement(org.role, org.statut);
+  const nbPrivesOuverts = (prives ?? []).filter((s) => s.statut !== "resolu").length;
+  const detailPublic = selection && selection.source !== "prive" ? publics.find((r) => `pub-${r.id}` === selection.id) : null;
+  const detailPrive = selection?.source === "prive" ? (prives ?? []).find((s) => `prv-${s.id}` === selection.id) : null;
+
   return (
-    <main className="min-h-[100dvh] pb-10">
-      <OrgEntete />
-      <OrgCarte>
-        {erreur && (
-          <p className="text-[14px] text-danger" role="alert">
-            {erreur}
+    <main className="min-h-[100dvh] pb-12">
+      <OrgEntete
+        droite={
+          <Link href="/org" className="flex min-h-[44px] items-center px-2 text-[13px] text-mist-dim underline">
+            Mes organisations
+          </Link>
+        }
+      />
+
+      <div className="mx-4 max-w-[48rem]">
+        <h1 className="font-display text-[22px] font-bold leading-tight">{org.nom}</h1>
+        <p className="mt-0.5 text-[13.5px] text-mist-dim">{ligneRole(org.categorie, org.role)}</p>
+        {org.statut === "suspendu" && (
+          <p className="mt-3 rounded-lg border border-ochre/40 bg-ochre/10 px-3 py-2 text-[14px] text-ochre">
+            Espace suspendu : consultation seulement. Contactez l&apos;équipe Vigie NC.
           </p>
         )}
-        {!erreur && org === undefined && <p className="text-[14.5px] text-mist-dim">Chargement…</p>}
-        {org === null && (
-          <>
-            <h1 className="font-display text-[20px] font-bold">Espace introuvable</h1>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-mist-dim">
-              Cette organisation n&apos;existe pas, ou vous n&apos;en êtes pas membre.{" "}
-              <Link href="/org" className="text-lagoon underline">
-                Mes organisations
-              </Link>
-            </p>
-          </>
+
+        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-2 gap-2">
+          {(
+            [
+              ["carte", "Carte"],
+              ["prives", `Signalements privés${prives ? ` (${nbPrivesOuverts})` : ""}`],
+            ] as [Onglet, string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={onglet === id}
+              onClick={() => setOnglet(id)}
+              className={`min-h-[44px] rounded-xl border px-2 text-[14px] font-semibold ${
+                onglet === id ? "border-lagoon bg-lagoon/10 text-mist" : "border-line bg-panel text-mist-dim"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {erreurAction && (
+          <p className="mt-3 text-[14px] text-danger" role="alert">
+            {erreurAction}
+          </p>
         )}
-        {org && (
-          <>
-            <h1 className="font-display text-[22px] font-bold">{org.nom}</h1>
-            <p className="mt-1 text-[13.5px] text-mist-dim">
-              {libelleCategorie(org.categorie)} · Vous êtes {ROLE_LIBELLES[org.role].toLowerCase()}
-            </p>
-            {org.statut === "suspendu" && (
-              <p className="mt-3 rounded-lg border border-ochre/40 bg-ochre/10 px-3 py-2 text-[14px] text-ochre">
-                Espace suspendu : consultation seulement. Contactez l&apos;équipe Vigie NC.
+
+        {onglet === "carte" && (
+          <section className="mt-3">
+            <div className="flex flex-wrap gap-2" aria-label="Sources affichées">
+              {SOURCES_CARTE.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={visibles[s.id]}
+                  title={s.aide}
+                  onClick={() => setVisibles((v) => ({ ...v, [s.id]: !v[s.id] }))}
+                  className={`flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-[13.5px] ${
+                    visibles[s.id] ? "border-lagoon/60 bg-panel text-mist" : "border-line bg-panel text-mist-dim opacity-60"
+                  }`}
+                >
+                  <FormeSource source={s.id} />
+                  {s.label} ({compte[s.id]})
+                </button>
+              ))}
+            </div>
+            <div className="relative mt-3 h-[58vh] min-h-[320px] overflow-hidden rounded-xl border border-line">
+              <CarteOrganisation
+                points={points}
+                visibles={visibles}
+                selection={selection?.id ?? null}
+                onSelection={setSelection}
+              />
+            </div>
+            {erreurPublics && (
+              <p className="mt-2 text-[13.5px] text-mist-dim">
+                Points publics indisponibles pour le moment (connexion ?). Vos signalements privés restent affichés.
               </p>
             )}
-            <p className="mt-4 text-[14.5px] leading-relaxed text-mist-dim">
-              Le tableau de bord arrive très bientôt : la carte avec les signalements citoyens, les points officiels
-              « Vérifié » et vos signalements privés, puis la gestion des membres.
-            </p>
-            <Link href="/org" className="mt-4 inline-flex min-h-[44px] items-center text-[14px] text-lagoon underline">
-              Mes organisations
-            </Link>
-          </>
+
+            {detailPublic && (
+              <div className="mt-3 flex gap-3 rounded-xl border border-line bg-panel px-3 py-3">
+                <TypeTile type={detailPublic.type} size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display font-semibold">{detailPublic.label}</p>
+                  {detailPublic.place && <p className="text-[14px]">{detailPublic.place}</p>}
+                  <p className="mt-0.5 text-[13px] text-mist-dim">
+                    {detailPublic.officialSource ? (
+                      <span className="text-ochre">Vérifié · {detailPublic.officialSource}</span>
+                    ) : (
+                      <>Signalement citoyen · {detailPublic.confirmations} confirmation(s)</>
+                    )}{" "}
+                    · {formatAge(detailPublic.createdAt)}
+                  </p>
+                  {detailPublic.description && <p className="mt-1 text-[14px] leading-relaxed">{detailPublic.description}</p>}
+                </div>
+              </div>
+            )}
+            {detailPrive && (
+              <div className="mt-3 flex gap-3 rounded-xl border border-line bg-panel px-3 py-3">
+                <TypeTile type={detailPrive.type} size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display font-semibold">
+                    {REPORT_TYPE_LABELS[detailPrive.type]} <span className="text-[13px] text-mist-dim">· privé</span>
+                  </p>
+                  {detailPrive.lieu && <p className="text-[14px]">{detailPrive.lieu}</p>}
+                  <p className="mt-0.5 text-[13px] text-mist-dim">
+                    {libelleStatut(detailPrive.statut)} · {formatAge(detailPrive.created_at)}
+                  </p>
+                  {detailPrive.description && <p className="mt-1 text-[14px] leading-relaxed">{detailPrive.description}</p>}
+                </div>
+              </div>
+            )}
+            {!selection && (
+              <p className="mt-2 text-[13px] text-mist-dim">
+                Touchez un point pour voir le détail. Les signalements privés résolus ne sont plus sur la carte.
+              </p>
+            )}
+          </section>
         )}
-      </OrgCarte>
+
+        {onglet === "prives" && (
+          <section className="mt-3">
+            {ecriture && !formulaire && (
+              <PrimaryButton className="min-h-[48px]" onClick={() => setFormulaire(true)}>
+                Nouveau signalement privé
+              </PrimaryButton>
+            )}
+            {formulaire && (
+              <FormulaireSignalement
+                orgId={org.id}
+                onAnnuler={() => setFormulaire(false)}
+                onCree={(s) => {
+                  setFormulaire(false);
+                  setPrives((l) => [s, ...(l ?? [])]);
+                }}
+              />
+            )}
+
+            {prives === null && <p className="mt-4 text-[14.5px] text-mist-dim">Chargement…</p>}
+            {prives && prives.length === 0 && !formulaire && (
+              <p className="mt-4 text-[14.5px] leading-relaxed text-mist-dim">
+                Aucun signalement privé pour l&apos;instant.
+                {ecriture
+                  ? " Notez ici ce que votre équipe doit suivre (chantier, nid-de-poule, arbre tombé…) : seuls vos membres le voient."
+                  : " Votre rôle (lecteur) permet de les consulter, pas d'en créer."}
+              </p>
+            )}
+
+            {prives && prives.length > 0 && (
+              <ul className="mt-4 space-y-2">
+                {prives.map((s) => {
+                  const supprimable = peutSupprimerSignalement(org.role, org.statut, s.created_by === moi);
+                  return (
+                    <li key={s.id} className="rounded-xl border border-line bg-panel px-3 py-3">
+                      <div className="flex gap-3">
+                        <TypeTile type={s.type} size={36} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-display font-semibold leading-tight">{REPORT_TYPE_LABELS[s.type]}</p>
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-semibold ${COULEUR_STATUT[s.statut]}`}
+                            >
+                              {libelleStatut(s.statut)}
+                            </span>
+                          </div>
+                          {s.lieu && <p className="text-[14px]">{s.lieu}</p>}
+                          <p className="text-[12.5px] text-mist-dim">
+                            {formatAge(s.created_at)}
+                            {s.created_by === moi && " · par vous"}
+                          </p>
+                          {s.description && <p className="mt-1 text-[14px] leading-relaxed">{s.description}</p>}
+                        </div>
+                      </div>
+                      {(ecriture || supprimable) && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {ecriture &&
+                            STATUTS_SIGNALEMENT.map((st) => (
+                              <button
+                                key={st.id}
+                                type="button"
+                                disabled={actionEnCours === s.id || s.statut === st.id}
+                                aria-pressed={s.statut === st.id}
+                                onClick={() => changerStatut(s, st.id)}
+                                className={`min-h-[44px] rounded-lg border px-3 text-[13.5px] disabled:opacity-100 ${
+                                  s.statut === st.id ? "border-lagoon bg-lagoon/10 text-mist" : "border-line text-mist-dim"
+                                }`}
+                              >
+                                {st.label}
+                              </button>
+                            ))}
+                          {supprimable && (
+                            <button
+                              type="button"
+                              disabled={actionEnCours === s.id}
+                              onClick={() => supprimer(s)}
+                              className="ml-auto min-h-[44px] px-2 text-[13.5px] text-danger underline disabled:opacity-50"
+                            >
+                              Supprimer
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <p className="mt-6 text-[13px] text-mist-dim">
+          Bientôt ici : les membres et les invitations, puis les paramètres de l&apos;espace.
+        </p>
+      </div>
     </main>
   );
 }
+

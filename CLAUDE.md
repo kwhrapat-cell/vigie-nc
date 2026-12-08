@@ -541,7 +541,8 @@ vigie-nc/
     org-client.ts    connexion de l'espace /org : client Supabase À PART (clé du
                      navigateur « vigie-nc-org ») pour ne JAMAIS remplacer ni effacer
                      la session anonyme du citoyen ; code à 6 chiffres par e-mail
-                     (signInWithOtp / verifyOtp), mes organisations, création
+                     (signInWithOtp / verifyOtp), mes organisations, création ;
+                     signalements privés (lire, créer, statut, supprimer)
     legal.ts         éditeur (Tramea Solutions, entreprise individuelle, RIDET
                      0 726 331.003, adresse et téléphone de l'avis RIDET du
                      29/10/2026), contact, hébergeurs, date des textes légaux
@@ -1012,6 +1013,18 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   Supabase nécessaires : e-mails envoyés par Brevo (Authentication >
   Emails > SMTP), modèle « Magic Link » contenant `{{ .Token }}` (le code),
   inscriptions par e-mail autorisées.
+  TABLEAU DE BORD `/org/<slug>` (étape 2b) : onglet Carte (composant
+  `CarteOrganisation` : citoyens = rond, officiels « Vérifié » = rond
+  cerclé d'or, privés = losange cerclé de blanc ; chaque source
+  affichable ou non ; points publics lus comme la carte publique,
+  `fetchNearby(null)` ; privés résolus retirés de la carte ; détail en
+  React sous la carte, aucun texte saisi injecté dans Leaflet) et onglet
+  Signalements privés (créer, changer de statut, supprimer, boutons
+  selon le rôle : `peutEcrireSignalement` / `peutSupprimerSignalement`
+  de lib/org.ts, alignés sur la migration 05 ; la base décide). Écritures
+  directes sur `org_signalements` (lib/org-client.ts) ; une mise à jour
+  ou suppression qui ne touche aucune ligne = refus (`acces_refuse`).
+  Ligne de rôle : « Commune — vous êtes propriétaire » (`ligneRole`).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
