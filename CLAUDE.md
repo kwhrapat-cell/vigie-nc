@@ -946,6 +946,29 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   `drop ... if exists` avant de changer un type de retour, et toute
   **nouvelle valeur d'enum** ajoutée par `alter type ... add value if not
   exists` puis comparée en texte (`p_type::text = '...'`) dans les fonctions.
+- **Vigie NC Organisations (offre B2B, en cours, décision de Patrice du
+  08/12/2026)** : nouvelles tables dans des **migrations versionnées**
+  `vigie-nc/supabase/migrations/AAAA-MM-JJ-NN-sujet.sql`, lancées dans
+  l'ordre des noms APRÈS schema.sql, chacune ré-exécutable, avec son
+  retour arrière `…-annuler.sql` (lancés en ordre inverse) ; registre
+  `vigie_migrations`. Essais : `supabase/tests/essayer-migrations.sh`
+  (base neuve + copie miniature de l'ancien système, 2 passages, essais,
+  annulation, réinstallation), dans la vérification GitHub.
+  Comptes avec e-mail pour les organisations SEULEMENT : une session
+  anonyme ne peut jamais être membre (déclencheur
+  `trg_org_membre_pas_anonyme`) ; les citoyens restent anonymes.
+  Tables `organizations`, `memberships` (rôles `org_role` : owner, admin,
+  operator, viewer), `invitations` (jeton en empreinte SHA-256),
+  `subscriptions` (Stripe ou manuel, « pilote ») : verrouillées pour
+  l'appli tant que les règles d'accès (étape 1c) ne sont pas écrites.
+  Un **ancien système** d'organisations (créé vers le 19/11/2026, absent
+  du dépôt, inutilisé : tables organizations/memberships/citizen_reports/
+  official_alerts…, types user_role…, 40 fonctions) est RANGÉ par
+  `2026-12-08-01-ranger-ancien-org.sql` dans le schéma
+  `archive_ancien_org` (invisible pour l'appli), sans rien effacer ; la
+  commune « paita » et ses 2 comptes sont repris comme propriétaires
+  (`…-03-reprise-ancien-org.sql`). Les modérateurs (codes, périmètres)
+  n'ont rien à voir avec les organisations et ne sont pas touchés.
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).

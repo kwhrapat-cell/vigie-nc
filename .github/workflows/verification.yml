@@ -104,3 +104,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/schema.sql
       - name: Essais
         run: psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/tests/essais.sql
+      # Vigie NC Organisations : migrations versionnées (supabase/migrations),
+      # sur une base neuve ET sur une copie miniature de l'ancien système
+      # « organisations » de la production : 2 passages, essais d'isolation,
+      # retour arrière complet puis réinstallation.
+      - name: Migrations, essais et retour arrière
+        run: vigie-nc/supabase/tests/essayer-migrations.sh
