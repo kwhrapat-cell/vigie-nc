@@ -128,7 +128,16 @@ export function codeErreurOrg(err: unknown): string {
   };
   const message = typeof e.message === "string" ? e.message : "";
   const code = typeof e.code === "string" ? e.code : "";
-  for (const c of ["acces_refuse", "compte_requis", "creation_reservee", "trop_de_creations"]) {
+  for (const c of [
+    "acces_refuse",
+    "compte_requis",
+    "creation_reservee",
+    "trop_de_creations",
+    "dernier_proprietaire",
+    "invitation_invalide",
+    "role_interdit",
+    "trop_d_invitations",
+  ]) {
     if (message.includes(c)) return c;
   }
   // Refus des règles d'accès (RLS) : rôle insuffisant ou organisation suspendue.
@@ -147,7 +156,8 @@ export function codeErreurOrg(err: unknown): string {
 }
 
 export function messageErreurOrg(err: unknown, repli: string): string {
-  return MESSAGES[codeErreurOrg(err)] ?? repli;
+  const code = codeErreurOrg(err);
+  return MESSAGES[code] ?? MESSAGES_MEMBRES[code] ?? repli;
 }
 
 // ---------------------------------------------------------------------
@@ -229,3 +239,65 @@ export function manqueSignalement(b: BrouillonSignalement): string | null {
   }
   return null;
 }
+
+// ---------------------------------------------------------------------
+// Membres et invitations (étape 2c) · droits alignés sur org_inviter,
+// org_changer_role, org_retirer_membre, org_quitter (migration 05).
+// ---------------------------------------------------------------------
+
+export const ROLE_AIDES: Record<OrgRole, string> = {
+  owner: "Tous les droits, y compris nommer d'autres propriétaires",
+  admin: "Gère les membres, les invitations et les signalements",
+  operator: "Crée et suit les signalements privés",
+  viewer: "Consulte seulement",
+};
+
+/** Inviter, changer un rôle, retirer : owner et admin, organisation active. */
+export function peutGererMembres(role: OrgRole, statut: OrgStatut): boolean {
+  return statut === "actif" && (role === "owner" || role === "admin");
+}
+
+/** Rôles proposés dans une invitation (jamais propriétaire : il se nomme parmi les membres). */
+export function rolesInvitables(monRole: OrgRole): OrgRole[] {
+  return monRole === "owner" || monRole === "admin" ? ["viewer", "operator", "admin"] : [];
+}
+
+/** Rôles que je peux donner à ce membre (vide : je ne peux pas le modifier). */
+export function rolesAttribuables(monRole: OrgRole, roleCible: OrgRole): OrgRole[] {
+  if (monRole === "owner") return ["viewer", "operator", "admin", "owner"];
+  if (monRole === "admin" && roleCible !== "owner") return ["viewer", "operator", "admin"];
+  return [];
+}
+
+/** Retirer un membre : pas soi-même (« Quitter »), et un admin ne retire jamais un propriétaire. */
+export function peutRetirerMembre(monRole: OrgRole, roleCible: OrgRole, estMoi: boolean): boolean {
+  if (estMoi) return false;
+  if (monRole === "owner") return true;
+  return monRole === "admin" && roleCible !== "owner";
+}
+
+/** Le jeton d'invitation : 64 caractères hexadécimaux (org_inviter). */
+export function jetonValide(jeton: string | null | undefined): jeton is string {
+  return typeof jeton === "string" && /^[0-9a-f]{64}$/.test(jeton);
+}
+
+export function lienInvitation(origine: string, jeton: string): string {
+  return `${origine.replace(/\/+$/, "")}/org/invitation?jeton=${jeton}`;
+}
+
+/** Message prêt à envoyer (WhatsApp, SMS, e-mail). */
+export function messageInvitation(nomOrg: string, email: string, lien: string): string {
+  return (
+    `Vous êtes invité(e) à rejoindre « ${nomOrg} » sur Vigie NC Organisations.\n` +
+    `Ouvrez ce lien et connectez-vous avec l'adresse ${email} :\n${lien}\n` +
+    `Le lien est valable 7 jours et ne sert qu'une fois.`
+  );
+}
+
+export const MESSAGES_MEMBRES: Record<string, string> = {
+  dernier_proprietaire: "Il doit toujours rester au moins un propriétaire. Nommez-en un autre avant.",
+  invitation_invalide:
+    "Ce lien d'invitation ne marche pas : déjà utilisé, expiré, retiré, ou prévu pour une autre adresse e-mail.",
+  role_interdit: "Ce rôle ne peut pas être donné par une invitation.",
+  trop_d_invitations: "Trop d'invitations en attente (50 au plus). Retirez-en avant d'en envoyer d'autres.",
+};

@@ -68,6 +68,7 @@ export function CarteOrganisation({
 
   useEffect(() => {
     let annule = false;
+    let minuterie: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       const mod = await import("leaflet");
       const L = ((mod as unknown as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet;
@@ -83,10 +84,15 @@ export function CarteOrganisation({
       leaflet.current = L;
       carte.current = map;
       setPrete(true);
-      setTimeout(() => map.invalidateSize(), 200);
+      // Après la mise en page ; jamais sur une carte déjà retirée (onglet quitté).
+      minuterie = setTimeout(() => {
+        if (carte.current === map) map.invalidateSize();
+      }, 200);
     })();
     return () => {
       annule = true;
+      clearTimeout(minuterie);
+      carte.current?.stop();
       debrancher.current?.();
       debrancher.current = null;
       carte.current?.remove();
@@ -128,6 +134,7 @@ export function CarteOrganisation({
         map.fitBounds(L.latLngBounds(prives.map((p) => [p.lat, p.lng] as [number, number])), {
           padding: [40, 40],
           maxZoom: 12,
+          animate: false,
         });
       }
       cadreFait.current = true;

@@ -150,3 +150,58 @@ test("org : refus des règles d'accès traduit en clair", () => {
   assert.equal(codeErreurOrg({ code: "42501", message: 'new row violates row-level security policy for table "org_signalements"' }), "acces_refuse");
   assert.equal(codeErreurOrg({ message: 'violates check constraint "org_signalements_en_nc"' }), "hors_nc");
 });
+
+// ---- Membres et invitations (étape 2c) ----
+import {
+  jetonValide,
+  lienInvitation,
+  messageInvitation,
+  peutGererMembres,
+  peutRetirerMembre,
+  rolesAttribuables,
+  rolesInvitables,
+} from "../lib/org";
+
+test("org : qui gère les membres, comme la base", () => {
+  assert.ok(peutGererMembres("owner", "actif"));
+  assert.ok(peutGererMembres("admin", "actif"));
+  assert.ok(!peutGererMembres("operator", "actif"));
+  assert.ok(!peutGererMembres("viewer", "actif"));
+  assert.ok(!peutGererMembres("owner", "suspendu"));
+});
+
+test("org : jamais d'invitation comme propriétaire", () => {
+  assert.deepEqual(rolesInvitables("owner"), ["viewer", "operator", "admin"]);
+  assert.deepEqual(rolesInvitables("admin"), ["viewer", "operator", "admin"]);
+  assert.deepEqual(rolesInvitables("operator"), []);
+});
+
+test("org : un admin ne nomme ni ne touche un propriétaire", () => {
+  assert.ok(rolesAttribuables("owner", "viewer").includes("owner"));
+  assert.ok(!rolesAttribuables("admin", "viewer").includes("owner"));
+  assert.deepEqual(rolesAttribuables("admin", "owner"), []);
+  assert.deepEqual(rolesAttribuables("operator", "viewer"), []);
+  assert.ok(peutRetirerMembre("owner", "owner", false));
+  assert.ok(!peutRetirerMembre("admin", "owner", false));
+  assert.ok(peutRetirerMembre("admin", "operator", false));
+  assert.ok(!peutRetirerMembre("owner", "viewer", true));
+  assert.ok(!peutRetirerMembre("viewer", "viewer", false));
+});
+
+test("org : lien et message d'invitation", () => {
+  const j = "a".repeat(64);
+  assert.ok(jetonValide(j));
+  assert.ok(!jetonValide("A".repeat(64)));
+  assert.ok(!jetonValide("a".repeat(63)));
+  assert.ok(!jetonValide(null));
+  assert.equal(lienInvitation("https://vigie-nc.com/", j), `https://vigie-nc.com/org/invitation?jeton=${j}`);
+  const m = messageInvitation("Commune de Païta", "agent@paita.nc", "https://x/l");
+  assert.match(m, /Commune de Païta/);
+  assert.match(m, /agent@paita\.nc/);
+  assert.match(m, /7 jours/);
+});
+
+test("org : erreurs des membres en clair", () => {
+  assert.match(messageErreurOrg({ message: "dernier_proprietaire" }, "x"), /propriétaire/);
+  assert.match(messageErreurOrg({ message: "invitation_invalide" }, "x"), /lien d'invitation/);
+});

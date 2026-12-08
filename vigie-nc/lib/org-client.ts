@@ -218,3 +218,92 @@ export async function supprimerSignalementPrive(id: string): Promise<void> {
   if (error) throw error;
   if (!data || data.length === 0) throw new Error("acces_refuse");
 }
+
+// ---------------------------------------------------------------------
+// Membres, invitations, réglages (étape 2c). La base vérifie chaque
+// action (fonctions org_* de la migration 05, org_membres de la 07).
+// ---------------------------------------------------------------------
+
+export interface Membre {
+  user_id: string;
+  email: string;
+  role: OrgRole;
+  membre_depuis: string;
+  est_moi: boolean;
+}
+
+export async function membres(orgId: string): Promise<Membre[]> {
+  const { data, error } = await requis().rpc("org_membres", { p_org: orgId });
+  if (error) throw error;
+  return (data ?? []) as Membre[];
+}
+
+export interface InvitationEnAttente {
+  id: string;
+  email: string;
+  role: OrgRole;
+  created_at: string;
+  expires_at: string;
+}
+
+/** Invitations en attente (visibles des propriétaires et admins seulement). */
+export async function invitationsEnAttente(orgId: string): Promise<InvitationEnAttente[]> {
+  const { data, error } = await requis()
+    .from("invitations")
+    .select("id, email, role, created_at, expires_at")
+    .eq("organization_id", orgId)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as InvitationEnAttente[];
+}
+
+/** Crée l'invitation ; renvoie le jeton à mettre dans le lien (montré une seule fois). */
+export async function inviter(orgId: string, email: string, role: OrgRole): Promise<string> {
+  const { data, error } = await requis().rpc("org_inviter", {
+    p_org: orgId,
+    p_email: normaliserEmail(email),
+    p_role: role,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function retirerInvitation(id: string): Promise<void> {
+  const { error } = await requis().rpc("org_retirer_invitation", { p_invitation: id });
+  if (error) throw error;
+}
+
+export async function accepterInvitation(jeton: string): Promise<string> {
+  const { data, error } = await requis().rpc("org_accepter_invitation", { p_jeton: jeton });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function changerRole(orgId: string, userId: string, role: OrgRole): Promise<void> {
+  const { error } = await requis().rpc("org_changer_role", { p_org: orgId, p_user: userId, p_role: role });
+  if (error) throw error;
+}
+
+export async function retirerMembre(orgId: string, userId: string): Promise<void> {
+  const { error } = await requis().rpc("org_retirer_membre", { p_org: orgId, p_user: userId });
+  if (error) throw error;
+}
+
+export async function quitter(orgId: string): Promise<void> {
+  const { error } = await requis().rpc("org_quitter", { p_org: orgId });
+  if (error) throw error;
+}
+
+/** Nom et catégorie (propriétaires et admins ; l'adresse /org/<slug> ne change pas). */
+export async function modifierOrganisation(orgId: string, nom: string, categorie: OrgCategorie): Promise<void> {
+  const { data, error } = await requis()
+    .from("organizations")
+    .update({ nom: nom.trim(), categorie })
+    .eq("id", orgId)
+    .select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error("acces_refuse");
+}
