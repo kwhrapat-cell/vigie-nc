@@ -45,6 +45,9 @@ begin
     (a_op, false, 'a.op@essai.nc'), (a_view, false, 'a.view@essai.nc'),
     (b_own, false, 'b.own@essai.nc'), (x_user, false, 'x@essai.nc'),
     (x_autre, false, 'autre@essai.nc'), (v_anon, true, null);
+  -- Création réservée (migration 06) : ces comptes ont le droit de créer.
+  insert into org_createurs (email) values ('a.own@essai.nc'), ('b.own@essai.nc'), ('x@essai.nc')
+    on conflict do nothing;
 
   -- A0 : créer une organisation (le créateur devient propriétaire).
   perform pg_temp.etre(a_own);
