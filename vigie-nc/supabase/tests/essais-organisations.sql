@@ -213,7 +213,7 @@ begin
   if v_n <> 0 then raise exception 'O10 échec : membre resté après suppression du compte'; end if;
 
   -- O11 : la migration est inscrite au registre.
-  if not exists (select 1 from vigie_migrations where nom = '2026-12-08-organisations-1a') then
+  if not exists (select 1 from vigie_migrations where nom = '2026-12-08-02-organisations') then
     raise exception 'O11 échec : migration absente du registre';
   end if;
 

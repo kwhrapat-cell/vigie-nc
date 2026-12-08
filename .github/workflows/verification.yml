@@ -104,26 +104,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/schema.sql
       - name: Essais
         run: psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/tests/essais.sql
-      # Vigie NC Organisations : migrations versionnées, dans l'ordre des noms
-      # (2 passages : ré-exécutables), essais d'isolation, puis retour arrière
-      # complet et nouvelle installation (les scripts « -annuler » marchent).
-      - name: Migrations (2 passages)
-        run: |
-          for passage in 1 2; do
-            for f in $(ls vigie-nc/supabase/migrations/*.sql | grep -v -- '-annuler.sql$' | sort); do
-              psql -v ON_ERROR_STOP=1 -1 -f "$f"
-            done
-          done
-      - name: Essais des organisations
-        run: psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/tests/essais-organisations.sql
-      - name: Retour arrière puis réinstallation
-        run: |
-          for f in $(ls vigie-nc/supabase/migrations/*-annuler.sql | sort -r); do
-            psql -v ON_ERROR_STOP=1 -1 -f "$f"
-          done
-          test "$(psql -tAc "select count(*) from vigie_migrations")" = "0"
-          psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/schema.sql
-          for f in $(ls vigie-nc/supabase/migrations/*.sql | grep -v -- '-annuler.sql$' | sort); do
-            psql -v ON_ERROR_STOP=1 -1 -f "$f"
-          done
-          psql -v ON_ERROR_STOP=1 -1 -f vigie-nc/supabase/tests/essais-organisations.sql
+      # Vigie NC Organisations : migrations versionnées (supabase/migrations),
+      # sur une base neuve ET sur une copie miniature de l'ancien système
+      # « organisations » de la production : 2 passages, essais d'isolation,
+      # retour arrière complet puis réinstallation.
+      - name: Migrations, essais et retour arrière
+        run: vigie-nc/supabase/tests/essayer-migrations.sh

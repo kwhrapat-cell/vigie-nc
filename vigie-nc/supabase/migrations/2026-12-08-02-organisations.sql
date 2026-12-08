@@ -1,5 +1,5 @@
 -- =====================================================================
--- Vigie NC Organisations — étape 1a : les tables de base.
+-- Vigie NC Organisations — 02 (étape 1a) : les tables de base.
 --
 -- Ajoute, À CÔTÉ de l'appli publique (rien d'existant n'est modifié) :
 --   organizations  une organisation cliente (commune, BTP, média…)
@@ -16,8 +16,20 @@
 -- arrivent à l'étape 1c.
 --
 -- Ré-exécutable d'un bloc dans l'éditeur SQL de Supabase.
--- Retour arrière : 2026-12-08-organisations-1a-annuler.sql
+-- Retour arrière : 2026-12-08-02-organisations-annuler.sql
 -- =====================================================================
+
+-- Garde-fou : l'ancien système « organisations » doit d'abord être rangé
+-- par 2026-12-08-01-ranger-ancien-org.sql (mêmes noms de tables).
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'organizations'
+               and column_name = 'name') then
+    raise exception 'ancien_systeme_present'
+      using hint = 'Lancer d''abord 2026-12-08-01-ranger-ancien-org.sql.';
+  end if;
+end $$;
 
 -- Registre des migrations (nom du fichier, date de passage).
 create table if not exists vigie_migrations (
@@ -211,5 +223,5 @@ revoke all on subscriptions from anon, authenticated;
 revoke execute on function org_membre_pas_anonyme() from public, anon, authenticated;
 revoke execute on function org_maj_updated_at() from public, anon, authenticated;
 
-insert into vigie_migrations (nom) values ('2026-12-08-organisations-1a')
+insert into vigie_migrations (nom) values ('2026-12-08-02-organisations')
 on conflict (nom) do nothing;
