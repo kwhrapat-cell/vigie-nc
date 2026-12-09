@@ -58,7 +58,7 @@ export default function AffichePage() {
           </a>
           <ShareAffiche />
         </div>
-        <p className="mt-1 text-center text-[11px] text-mist-dim">
+        <p className="mt-1 text-center text-[12px] text-mist-dim">
           Gratuit, sans compte · Android et iPhone
         </p>
       </div>

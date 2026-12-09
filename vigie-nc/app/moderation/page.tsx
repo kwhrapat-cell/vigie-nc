@@ -175,7 +175,7 @@ export default function ModerationPage() {
           <PrimaryButton className="mt-3" disabled={checking || !input.trim()} onClick={login}>
             {checking ? "Vérification…" : "Entrer"}
           </PrimaryButton>
-          <p className="mt-3 text-[11px] text-mist-dim leading-relaxed">
+          <p className="mt-3 text-[12px] text-mist-dim leading-relaxed">
             Le code reste sur cet appareil (téléphone ou ordinateur). Ne le partage pas et ne fais pas de capture d&apos;écran où il apparaît.
           </p>
         </div>
@@ -427,13 +427,13 @@ function ModCard({
         <TypeTile type={item.type} size={38} />
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-[13.5px] leading-tight">{REPORT_TYPE_LABELS[item.type]}</p>
-          <p className="text-[11px] text-mist-dim truncate">
+          <p className="text-[12px] text-mist-dim truncate">
             {[item.lieu, historique ? dateHeure(item.createdAt) : formatAge(item.createdAt)].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px]">
+      <div className="mt-2 flex flex-wrap gap-1.5 text-[12px]">
         <span className={`rounded-full px-2 py-0.5 ${item.actif ? "bg-ok/15 text-ok" : "bg-white/10 text-mist-dim"}`}>
           {item.actif ? "Sur la carte" : "Terminé"}
         </span>
@@ -478,18 +478,18 @@ function ModCard({
             alt="Photo du signalement"
             className={`w-full max-h-56 object-cover rounded-lg border border-line ${masque ? "opacity-60" : ""}`}
           />
-          {masque && <figcaption className="mt-1 text-[10.5px] text-danger">Masquée : visible seulement ici</figcaption>}
+          {masque && <figcaption className="mt-1 text-[12px] text-danger">Masquée : visible seulement ici</figcaption>}
         </figure>
       )}
       {texte && (
         <p className={`mt-2 text-[12.5px] leading-relaxed whitespace-pre-line ${masque ? "text-mist-dim italic" : ""}`}>
-          {masque && <span className="not-italic text-danger text-[10.5px] block">Texte masqué :</span>}
+          {masque && <span className="not-italic text-danger text-[12px] block">Texte masqué :</span>}
           {texte}
         </p>
       )}
       {item.resumeIa && (
         <p className="mt-2 rounded-lg border border-lagoon/30 bg-lagoon/10 px-2.5 py-1.5 text-[12px] leading-relaxed">
-          <span className="block text-[10.5px] font-semibold text-lagoon">
+          <span className="block text-[12px] font-semibold text-lagoon">
             Résumé IA · {item.resumeIaNb ?? 2} témoignages (masqué avec la photo et le texte)
           </span>
           {item.resumeIa}
