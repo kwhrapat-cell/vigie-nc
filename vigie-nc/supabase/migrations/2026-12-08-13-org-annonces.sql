@@ -54,6 +54,8 @@ declare
   v_lat double precision;
   v_lng double precision;
   v_rayon int;
+  v_g geometry;
+  v_centre geometry;
   v_id uuid;
   v_url text;
   v_secret text;
@@ -92,17 +94,19 @@ begin
 
   -- Cercle qui contient tout le territoire (+ 300 m, comme la marge du
   -- téléphone) : premier tri rapide, et seul tri des anciennes versions.
-  select st_y(c.centre), st_x(c.centre),
-         (select ceil(max(st_distance(c.centre::geography, (d.dp).geom::geography)))::int
-            from (select st_dumppoints(c.g) as dp) d) + 300
-    into v_lat, v_lng, v_rayon
-    from (select g, st_centroid(st_minimumboundingcircle(g)) as centre
-            from (select st_collect(geom) as g from communes_nc
-                   where code = v_org.commune_code or province = v_org.province) t
-           where g is not null) c;
-  if v_lat is null then
+  -- Centre calculé UNE fois (dans une seule requête, Postgres le refaisait
+  -- pour chaque point : plusieurs minutes pour la province Sud).
+  select st_collect(geom) into v_g from communes_nc
+   where code = v_org.commune_code or province = v_org.province;
+  if v_g is null then
     raise exception 'territoire_inconnu';
   end if;
+  v_centre := st_centroid(st_minimumboundingcircle(v_g));
+  v_lat := st_y(v_centre);
+  v_lng := st_x(v_centre);
+  select ceil(max(st_distance(v_centre::geography, (d.dp).geom::geography)))::int + 300
+    into v_rayon
+    from (select st_dumppoints(v_g) as dp) d;
 
   insert into annonces (niveau, texte, source, expires_at, notifier,
                         organization_id, commune_code, province, zone_lat, zone_lng, zone_rayon_m)
