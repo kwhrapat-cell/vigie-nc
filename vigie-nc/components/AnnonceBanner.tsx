@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { carteHorsLigneDisponible, CARTE_EVENT } from "@/lib/carte-hors-ligne";
 import { demoActive } from "@/lib/demo";
-import { annoncesPourMoi, destinataires, libelleZone } from "@/lib/annonces-zone";
+import { annoncesPourMoi, contoursUtiles, destinataires, libelleZone, type ContourCommune } from "@/lib/annonces-zone";
+import { chargerContours } from "@/lib/contours-communes";
 import { formatAge, type LatLng } from "@/lib/geo";
 import { useAnnonces } from "@/lib/useAnnonces";
 import { Annonce, ANNONCE_NIVEAU_LABELS, AnnonceNiveau } from "@/lib/types";
@@ -252,14 +253,29 @@ export function AnnonceBanner({
   // Arrondi à ~100 m : la liste n'est pas recalculée à chaque pas.
   const centreLat = centre ? Math.round(centre.lat * 1000) / 1000 : null;
   const centreLng = centre ? Math.round(centre.lng * 1000) / 1000 : null;
+  const centreArrondi = useMemo(
+    () => (centreLat !== null && centreLng !== null ? { lat: centreLat, lng: centreLng } : null),
+    [centreLat, centreLng],
+  );
+
+  // Annonce d'une commune ou d'une province (espace Organisations) : le
+  // contour n'est chargé que si elle peut nous concerner.
+  const [contours, setContours] = useState<ContourCommune[] | null>(null);
+  const besoinContours = !contours && contoursUtiles(toutes, centreArrondi);
+  useEffect(() => {
+    if (!besoinContours) return;
+    let actif = true;
+    chargerContours().then((c) => {
+      if (actif && c) setContours(c);
+    });
+    return () => {
+      actif = false;
+    };
+  }, [besoinContours]);
+
   const annonces = useMemo(
-    () =>
-      annoncesPourMoi(
-        toutes,
-        centreLat !== null && centreLng !== null ? { lat: centreLat, lng: centreLng } : null,
-        opened,
-      ),
-    [toutes, centreLat, centreLng, opened],
+    () => annoncesPourMoi(toutes, centreArrondi, opened, contours),
+    [toutes, centreArrondi, opened, contours],
   );
 
   const visibles = useMemo(() => annonces.filter((a) => !hidden.includes(a.id)), [annonces, hidden]);

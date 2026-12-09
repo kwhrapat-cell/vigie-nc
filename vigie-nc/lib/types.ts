@@ -288,6 +288,17 @@ export interface Perimetre {
   lat: number;
   lng: number;
   rayonM: number;
+  /**
+   * Annonce d'un espace Organisations : territoire officiel (commune ou
+   * province). Le cercle ci-dessus le contient tout entier ; le téléphone
+   * vérifie ensuite avec le contour (lib/annonces-zone.ts).
+   */
+  territoire?: TerritoireAnnonce;
+}
+
+export interface TerritoireAnnonce {
+  genre: "commune" | "province";
+  code: string;
 }
 
 export interface Annonce {

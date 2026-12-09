@@ -101,3 +101,40 @@ test("codes d'erreur de la publication reconnus et traduits", () => {
     assert.notEqual(messageErreurOrg({ message: code }, "REPLI"), "REPLI", code);
   }
 });
+
+// Annonces de l'espace (migration 13).
+import { ANNONCE_DUREES, manqueAnnonce } from "../lib/org";
+
+test("annonces : durées proposées dans les limites de la base (1 à 72 h)", () => {
+  for (const d of ANNONCE_DUREES) assert.ok(d.heures >= 1 && d.heures <= 72, d.label);
+});
+
+test("manqueAnnonce : niveau, longueur, notification", () => {
+  const ok = { niveau: "vigilance" as const, texte: "Route coupée au col de la Pirogue", notifier: true };
+  assert.equal(manqueAnnonce(ok), null);
+  assert.notEqual(manqueAnnonce({ ...ok, niveau: null }), null);
+  assert.notEqual(manqueAnnonce({ ...ok, texte: "  court   " }), null);
+  assert.notEqual(manqueAnnonce({ ...ok, texte: "x".repeat(281) }), null);
+  assert.equal(manqueAnnonce({ ...ok, texte: "x".repeat(280) }), null);
+  assert.equal(
+    manqueAnnonce({ ...ok, niveau: "info" }),
+    messageErreurOrg(new Error("annonce_notif_info"), "x"),
+  );
+  assert.equal(manqueAnnonce({ ...ok, niveau: "info", notifier: false }), null);
+});
+
+test("codes d'erreur des annonces reconnus et traduits", () => {
+  for (const code of [
+    "annonce_niveau_invalide",
+    "annonce_trop_courte",
+    "annonce_trop_longue",
+    "annonce_duree_invalide",
+    "annonce_notif_info",
+    "trop_d_annonces",
+    "trop_de_notifications",
+    "annonce_introuvable",
+  ]) {
+    assert.equal(codeErreurOrg({ message: code }), code, code);
+    assert.notEqual(messageErreurOrg({ message: code }, "REPLI"), "REPLI", code);
+  }
+});

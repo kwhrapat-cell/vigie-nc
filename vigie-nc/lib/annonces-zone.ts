@@ -5,7 +5,15 @@
 // testée par tests/annonces-zone.test.ts.
 
 import { distanceM, type LatLng } from "./geo";
-import type { Annonce, Perimetre } from "./types";
+import { dansTerritoire, type MultiPolygone } from "./territoire";
+import type { Annonce, Perimetre, TerritoireAnnonce } from "./types";
+
+/** Contour d'une commune (fichier public/limites/, lib/contours-communes.ts). */
+export interface ContourCommune {
+  code: string;
+  province: string;
+  geo: MultiPolygone;
+}
 
 /** Le point est-il dans le périmètre ? (même règle que vigie_dans_perimetre du SQL) */
 export function dansPerimetre(p: Perimetre, point: LatLng): boolean {
@@ -20,12 +28,35 @@ export function dansPerimetre(p: Perimetre, point: LatLng): boolean {
  * - `garder` : l'annonce ouverte depuis une notification reste visible,
  *   même si on est sorti du périmètre depuis.
  */
-export function annoncesPourMoi(annonces: Annonce[], centre: LatLng | null, garder?: string | null): Annonce[] {
+export function annoncesPourMoi(
+  annonces: Annonce[],
+  centre: LatLng | null,
+  garder?: string | null,
+  contours?: ContourCommune[] | null,
+): Annonce[] {
   return annonces.filter((a) => {
     if (!a.zone) return true;
     if (garder && a.id === garder) return true;
-    return centre !== null && dansPerimetre(a.zone, centre);
+    if (centre === null || !dansPerimetre(a.zone, centre)) return false;
+    // Territoire d'un espace (décision « 1a » de Patrice, 09/12/2026) :
+    // seulement DANS la commune ou la province. Contours pas encore
+    // chargés (ou injoignables) : pas montrée, plutôt qu'à tort chez le
+    // voisin (le cercle de Païta couvre aussi Nouméa).
+    if (a.zone.territoire) return contours ? dansTerritoireAnnonce(a.zone.territoire, centre, contours) : false;
+    return true;
   });
+}
+
+/** Le point est-il dans la commune (ou une commune de la province) ? Marge de 300 m. */
+export function dansTerritoireAnnonce(t: TerritoireAnnonce, point: LatLng, contours: ContourCommune[]): boolean {
+  return contours.some(
+    (c) => (t.genre === "commune" ? c.code === t.code : c.province === t.code) && dansTerritoire(point.lat, point.lng, c.geo),
+  );
+}
+
+/** Faut-il charger les contours ? (une annonce de territoire dont le cercle contient `centre`) */
+export function contoursUtiles(annonces: Annonce[], centre: LatLng | null): boolean {
+  return centre !== null && annonces.some((a) => a.zone?.territoire && dansPerimetre(a.zone, centre));
 }
 
 /** « Toute la NC » ou le nom de la commune (« Ville du Mont-Dore »). */

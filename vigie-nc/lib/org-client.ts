@@ -408,3 +408,61 @@ export async function terminerPublication(orgId: string, reportId: string): Prom
   const { error } = await requis().rpc("org_terminer_publication", { p_org: orgId, p_report_id: reportId });
   if (error) throw error;
 }
+
+// ---------------------------------------------------------------------
+// Annonces de l'espace (migration 13) : bandeau des habitants du territoire.
+// ---------------------------------------------------------------------
+
+export interface AnnonceOrg {
+  id: string;
+  niveau: "info" | "vigilance" | "urgence";
+  texte: string;
+  source: string | null;
+  created_at: string;
+  expires_at: string;
+  retiree_at: string | null;
+  actif: boolean;
+  notifier: boolean;
+  envoyee: boolean;
+  par: string | null;
+}
+
+export interface AnnoncesOrg {
+  annonces: AnnonceOrg[];
+  publiees_24h: number;
+  notifiees_24h: number;
+  /** Téléphones abonnés aux alertes dont la zone touche le territoire. */
+  abonnes: number;
+}
+
+export async function annoncesOrg(orgId: string): Promise<AnnoncesOrg> {
+  const { data, error } = await requis().rpc("org_annonces_liste", { p_org: orgId });
+  if (error) throw error;
+  const d = (data ?? {}) as Partial<AnnoncesOrg>;
+  return {
+    annonces: Array.isArray(d.annonces) ? d.annonces : [],
+    publiees_24h: Number(d.publiees_24h) || 0,
+    notifiees_24h: Number(d.notifiees_24h) || 0,
+    abonnes: Number(d.abonnes) || 0,
+  };
+}
+
+export async function publierAnnonce(
+  orgId: string,
+  a: { niveau: AnnonceOrg["niveau"]; texte: string; dureeH: number; notifier: boolean },
+): Promise<{ id: string; notifiee: boolean }> {
+  const { data, error } = await requis().rpc("org_annonce_publier", {
+    p_org: orgId,
+    p_niveau: a.niveau,
+    p_texte: a.texte.trim(),
+    p_duree_h: a.dureeH,
+    p_notifier: a.notifier,
+  });
+  if (error) throw error;
+  return data as { id: string; notifiee: boolean };
+}
+
+export async function retirerAnnonce(orgId: string, annonceId: string): Promise<void> {
+  const { error } = await requis().rpc("org_annonce_retirer", { p_org: orgId, p_annonce_id: annonceId });
+  if (error) throw error;
+}
