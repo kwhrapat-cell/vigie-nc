@@ -3,11 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contraste, couleurSur, CONTRASTE_MIN } from "../lib/contraste";
 import { CATEGORY_HEX, REPORT_TYPE_HEX } from "../lib/types";
-import config from "../tailwind.config";
+import { THEME_SOMBRE } from "../lib/theme-couleurs";
 
 const BLANC = "#FFFFFF";
 const FONCE = "#081317";
-const couleurs = (config.theme?.extend?.colors ?? {}) as unknown as Record<string, string>;
+const couleurs: Record<string, string> = THEME_SOMBRE;
 
 test("contraste : valeurs connues", () => {
   assert.equal(Math.round(contraste("#000000", "#FFFFFF")), 21);

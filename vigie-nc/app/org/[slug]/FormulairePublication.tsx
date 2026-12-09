@@ -23,10 +23,24 @@ import { CHAMP } from "../OrgEntete";
 
 type TypePublic = (typeof SIGNALABLE_TYPES)[number];
 
+/** Point de départ du formulaire (« Vérifier » un signalement d'habitant, tableau de bord). */
+export interface PublicationInitiale {
+  type: string;
+  lat: number;
+  lng: number;
+  lieu: string | null;
+}
+
+function typePublic(t: string | undefined): TypePublic | null {
+  return (SIGNALABLE_TYPES as readonly string[]).includes(t ?? "") ? (t as TypePublic) : null;
+}
+
 /**
  * Publier un point « Vérifié » sur la carte PUBLIQUE (étape 3a), au nom de
  * l'espace et dans son territoire. La base vérifie tout (rôle, territoire,
- * limites) ; l'écran guide seulement.
+ * limites) ; l'écran guide seulement. `initial` : type, position et lieu
+ * d'un signalement d'habitant à vérifier. Même type au même endroit : la
+ * base le marque « Vérifié » au lieu de créer un doublon.
  */
 export function FormulairePublication({
   orgId,
@@ -34,17 +48,19 @@ export function FormulairePublication({
   territoire,
   onPublie,
   onAnnuler,
+  initial,
 }: {
+  initial?: PublicationInitiale | null;
   orgId: string;
   nomOrg: string;
   territoire: Territoire;
   onPublie: (resultat: "cree" | "verifie_existant") => void;
   onAnnuler: () => void;
 }) {
-  const [type, setType] = useState<TypePublic | null>(null);
-  const [position, setPosition] = useState<LatLng | null>(null);
+  const [type, setType] = useState<TypePublic | null>(() => typePublic(initial?.type));
+  const [position, setPosition] = useState<LatLng | null>(() => (initial ? { lat: initial.lat, lng: initial.lng } : null));
   const [gps, setGps] = useState<GeoPosition | null>(null);
-  const [lieu, setLieu] = useState("");
+  const [lieu, setLieu] = useState(() => (initial?.lieu ?? "").slice(0, PUB_LIEU_MAX));
   const [description, setDescription] = useState("");
   const [dureeH, setDureeH] = useState(24);
   const [chantierLong, setChantierLong] = useState(false);
@@ -102,7 +118,15 @@ export function FormulairePublication({
 
   return (
     <div className="rounded-xl border border-ochre/40 bg-panel-2 px-3 py-4">
-      <h2 className="font-display text-[17px] font-semibold">Publier sur la carte publique</h2>
+      <h2 className="font-display text-[17px] font-semibold">
+        {initial ? "Vérifier un signalement d'habitant" : "Publier sur la carte publique"}
+      </h2>
+      {initial && (
+        <p className="mt-1 text-[13.5px] leading-relaxed text-mist-dim">
+          Type, position et lieu sont repris du signalement : corrigez-les si besoin. En publiant, ce signalement
+          passe « Vérifié » à votre nom.
+        </p>
+      )}
       <p className="mt-1 text-[13px] leading-relaxed text-mist-dim">
         Tout le monde le verra, avec le badge <span className="font-semibold text-lagoon">« Vérifié · {nomOrg} »</span>. Le nom de la
         personne qui publie n&apos;est jamais montré au public.

@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import { couleurVariable, JETONS } from "./lib/theme-couleurs";
 
 // Couleurs reprises des maquettes validées (thème sombre « lagon / terre
 // rouge »). Les couleurs des catégories (danger, perturbation, météo) et
@@ -14,26 +15,10 @@ const config: Config = {
       screens: {
         lg: "960px",
       },
-      colors: {
-        void: "#081317", // fond de page
-        panel: "#0E1C21", // cartes, feuilles
-        "panel-2": "#132830", // éléments en relief
-        line: "#1E363D", // bordures
-        lagoon: "#22B8B0", // accent
-        "lagoon-dim": "#7FC9C4",
-        primary: "#167F78", // boutons principaux (blanc dessus : 4,8 pour 1, lisible au soleil)
-        "primary-strong": "#136B65", // bouton appuyé : un peu plus foncé
-        rust: "#C1440E",
-        "rust-bright": "#E8622F",
-        ochre: "#E8A33D",
-        danger: "#E5484D",
-        "danger-strong": "#C8343A", // fond des boutons d'urgence (blanc dessus : 5,2 pour 1, lisible au soleil)
-        warn: "#F0912E",
-        info: "#3B82F6",
-        ok: "#2BB673",
-        mist: "#EAF6F4",
-        "mist-dim": "#93B0AD",
-      },
+      // Couleurs lues dans des variables CSS (app/globals.css) : sombre
+      // partout, clair dans l'espace Pro (classe .theme-clair). Valeurs et
+      // rôles dans lib/theme-couleurs.ts.
+      colors: Object.fromEntries(JETONS.map((j) => [j, couleurVariable(j)])),
       fontFamily: {
         // Polices servies par le site (next/font, app/layout.tsx)
         display: ["var(--police-titre)", "Space Grotesk", "sans-serif"],
