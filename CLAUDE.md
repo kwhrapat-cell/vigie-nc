@@ -1092,6 +1092,26 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   pas (limite `org_publications_max_jour()` à elle). En production, les
   fonctions moderation_* ne sont exécutables que par `authenticated` (pas
   `anon`) : l'appli s'y connecte en compte anonyme, donc ça marche.
+  ANNONCES D'UN ESPACE (décisions « 1a, 2a, 3a » de Patrice du 09/12/2026 :
+  vue seulement DANS la commune ou la province, signée du nom de l'espace).
+  Migration 12 (partie publique, même contenu que schema.sql) : colonnes
+  `annonces.commune_code` / `province` / cercle englobant `zone_lat`,
+  `zone_lng`, `zone_rayon_m` ; `vigie_annonce_zone` (la « zone » lue par
+  l'appli : cercle + `territoire {genre, code}`) ; `vigie_zone_touche_annonce`
+  (destinataires des notifications : limites officielles) ; les limites
+  de /pro (10 par jour, 3 notifiées) ne comptent pas ces annonces ;
+  annonces_actives : 60 annonces locales au plus. Migration 13 :
+  `org_annonce_publier` / `org_annonces_liste` / `org_annonce_retirer`
+  (propriétaires, admins, opérateurs ; 10 par 24 h et par espace dont 3
+  notifiées ; journal dans org_publications). Essais A1-A8
+  `essais-org-annonces.sql`. TÉLÉPHONE : premier tri avec le cercle, puis
+  contour de la commune (`public/limites/communes-nc-v1.json`, 38 Ko
+  compressé, FICHIER GÉNÉRÉ par `supabase/outils/contours-telephone.py`,
+  chargé seulement si une annonce de territoire peut concerner, gardé par
+  le service worker ; changer son contenu = changer son nom) ; contours
+  pas encore chargés : l'annonce n'est pas montrée (le cercle de Païta
+  couvre aussi Dumbéa). La position n'est jamais envoyée. Écran : onglet
+  Public, « Publier une annonce » (`FormulaireAnnonce`, `manqueAnnonce`).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).

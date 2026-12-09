@@ -127,6 +127,14 @@ const MESSAGES: Record<string, string> = {
   duree_invalide: "Durée invalide.",
   publication_introuvable: "Ce point n'a pas été publié par votre espace.",
   position_hors_nc: "Le point doit être en Nouvelle-Calédonie.",
+  annonce_niveau_invalide: "Choisissez le niveau de l'annonce.",
+  annonce_trop_courte: "Le message est trop court (10 caractères au moins).",
+  annonce_trop_longue: "Le message est trop long (280 caractères au plus).",
+  annonce_duree_invalide: "Durée invalide (1 à 72 heures).",
+  annonce_notif_info: "Une simple information n'envoie pas de notification : choisissez Vigilance ou Urgence.",
+  trop_d_annonces: "Limite atteinte : 10 annonces par 24 heures. Réessayez plus tard.",
+  trop_de_notifications: "Limite atteinte : 3 annonces notifiées par 24 heures. Publiez-la sans notification.",
+  annonce_introuvable: "Cette annonce n'a pas été publiée par votre espace.",
 };
 
 /**
@@ -142,7 +150,16 @@ export function codeErreurOrg(err: unknown): string {
   };
   const message = typeof e.message === "string" ? e.message : "";
   const code = typeof e.code === "string" ? e.code : "";
+  // Les codes plus longs d'abord (« annonce_duree_invalide » contient « duree_invalide »).
   for (const c of [
+    "annonce_niveau_invalide",
+    "annonce_trop_courte",
+    "annonce_trop_longue",
+    "annonce_duree_invalide",
+    "annonce_notif_info",
+    "trop_d_annonces",
+    "trop_de_notifications",
+    "annonce_introuvable",
     "acces_refuse",
     "compte_requis",
     "creation_reservee",
@@ -397,5 +414,36 @@ export function manquePublication(b: BrouillonPublication, aujourdhui = jourNoum
     if (b.type !== "travaux") return MESSAGES.chantier_type_invalide;
     if (b.fin < aujourdhui || b.fin > ajouterJours(aujourdhui, CHANTIER_JOURS_MAX)) return MESSAGES.chantier_date_invalide;
   }
+  return null;
+}
+
+// ---------------------------------------------------------------------
+// Annonces de l'espace (migration 13) : bandeau vu par les habitants du
+// territoire. Mêmes règles que org_annonce_publier (la base décide).
+// ---------------------------------------------------------------------
+
+export const ANNONCE_DUREES: { heures: number; label: string }[] = [
+  { heures: 1, label: "1 h" },
+  { heures: 3, label: "3 h" },
+  { heures: 6, label: "6 h" },
+  { heures: 12, label: "12 h" },
+  { heures: 24, label: "24 h" },
+  { heures: 48, label: "2 jours" },
+  { heures: 72, label: "3 jours" },
+];
+
+export interface BrouillonAnnonce {
+  niveau: "info" | "vigilance" | "urgence" | null;
+  texte: string;
+  notifier: boolean;
+}
+
+/** Ce qui manque avant de publier l'annonce (null : prête). */
+export function manqueAnnonce(b: BrouillonAnnonce): string | null {
+  if (!b.niveau) return MESSAGES.annonce_niveau_invalide;
+  const n = b.texte.trim().length;
+  if (n < 10) return MESSAGES.annonce_trop_courte;
+  if (n > 280) return MESSAGES.annonce_trop_longue;
+  if (b.notifier && b.niveau === "info") return MESSAGES.annonce_notif_info;
   return null;
 }
