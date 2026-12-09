@@ -248,24 +248,34 @@ export default function EspaceOrganisationPage() {
         <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-5 gap-1">
           {(
             [
-              ["carte", "Carte"],
-              ["prives", `Privés${prives ? ` (${nbPrivesOuverts})` : ""}`],
-              ["public", "Public"],
-              ["membres", "Membres"],
-              ["reglages", "Réglages"],
-            ] as [Onglet, string][]
-          ).map(([id, label]) => (
+              ["carte", "Carte", 0],
+              ["prives", "Privés", prives ? nbPrivesOuverts : 0],
+              ["public", "Public", 0],
+              ["membres", "Membres", 0],
+              ["reglages", "Réglages", 0],
+            ] as [Onglet, string, number][]
+          ).map(([id, label, nombre]) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={onglet === id}
               onClick={() => setOnglet(id)}
-              className={`min-h-[44px] rounded-xl border px-1 text-[13px] font-semibold ${
+              aria-label={nombre > 0 ? `${label} (${nombre} ouverts)` : undefined}
+              className={`relative min-h-[44px] rounded-xl border px-0.5 text-[13px] font-semibold whitespace-nowrap ${
                 onglet === id ? "border-lagoon bg-lagoon/10 text-mist" : "border-line bg-panel text-mist-dim"
               }`}
             >
               {label}
+              {/* Le nombre en pastille, pour que « Privés » tienne sur une ligne */}
+              {nombre > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute -top-1.5 -right-1 min-w-[20px] rounded-full bg-primary px-1 text-[12px] leading-5 text-white"
+                >
+                  {nombre}
+                </span>
+              )}
             </button>
           ))}
         </div>
