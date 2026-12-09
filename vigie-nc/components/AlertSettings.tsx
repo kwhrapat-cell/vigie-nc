@@ -21,6 +21,7 @@ import {
 import {
   ALERT_RADII_KM,
   AlertRadiusKm,
+  arrondiAlerte,
   AlertZone,
   errorMessage,
   notifAvailable,
@@ -91,7 +92,8 @@ export function WhatTriggers() {
 
 /**
  * Notifications « danger confirmé » autour d'un lieu choisi (maison,
- * travail…), même l'appli fermée. Le lieu est enregistré arrondi à ~1 km.
+ * travail…), même l'appli fermée. Le lieu est enregistré arrondi à ~1 km
+ * (~100 m pour un rayon de 1 km).
  * `demarrer` : ouvre directement l'éditeur si les alertes ne sont pas
  * encore actives (bouton « Activer » de l'onglet « En cours »).
  */
@@ -189,8 +191,8 @@ export function AlertSettings({ demarrer = false }: { demarrer?: boolean }) {
       const z: AlertZone = { lat: pin.lat, lng: pin.lng, rayonKm: rayon, nom: nom.trim() || null };
       await notifSaveZone(k, z);
       setKeys(k);
-      // Même arrondi que la base (~1 km)
-      setZone({ ...z, lat: Math.round(pin.lat * 100) / 100, lng: Math.round(pin.lng * 100) / 100 });
+      // Même arrondi que la base (~1 km, ~100 m pour 1 km)
+      setZone({ ...z, lat: arrondiAlerte(pin.lat, rayon), lng: arrondiAlerte(pin.lng, rayon) });
       setNotice(zone ? "Zone d'alerte mise à jour." : "Alertes activées. Touche « Tester » pour vérifier.");
       setPhase("actif");
       prevenirAlertesChangees();
@@ -447,11 +449,12 @@ export function AlertSettings({ demarrer = false }: { demarrer?: boolean }) {
         </button>
         {geoError && <p className="mt-1.5 text-[13.5px] text-warn">{geoError}</p>}
         <Note>
-          Ou touche la carte / fais glisser le repère. Le lieu est enregistré arrondi à environ 1 km.
+          Ou touche la carte / fais glisser le repère. Le lieu est enregistré arrondi à environ 1 km (100 m si
+          tu choisis 1 km).
         </Note>
 
         <p className="mt-3 text-[14px] font-medium">2. La distance</p>
-        <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl border border-line bg-panel-2 p-1" role="radiogroup">
+        <div className="mt-1.5 grid grid-cols-4 gap-1 rounded-xl border border-line bg-panel-2 p-1" role="radiogroup">
           {ALERT_RADII_KM.map((km) => (
             <button
               key={km}

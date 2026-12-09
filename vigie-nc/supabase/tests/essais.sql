@@ -1423,6 +1423,23 @@ begin
     if (select rayon_km from push_abonnements where endpoint = ep || '1') <> 10 then
       raise exception 'E46 échec : changement de rayon refusé';
     end if;
+    -- 1 km : lieu gardé à ~100 m (3 décimales) ; 3 km et plus : ~1 km ;
+    -- une autre distance est refusée.
+    perform notif_abonner(ep || '1', p256, cle_auth, -22.27654, 166.45678, 1);
+    if (select lat::text || ',' || lng::text || ',' || rayon_km from push_abonnements where endpoint = ep || '1')
+       <> '-22.277,166.457,1' then
+      raise exception 'E46 échec : lieu à 1 km mal arrondi';
+    end if;
+    perform notif_abonner(ep || '1', p256, cle_auth, -22.27654, 166.45678, 3);
+    if (select lat::text || ',' || lng::text from push_abonnements where endpoint = ep || '1') <> '-22.28,166.46' then
+      raise exception 'E46 échec : lieu à 3 km mal arrondi';
+    end if;
+    begin
+      perform notif_abonner(ep || '1', p256, cle_auth, -22.27, 166.45, 2);
+      raise exception 'E46 échec : distance de 2 km acceptée';
+    exception when others then
+      if sqlerrm not like '%rayon_invalide%' then raise exception 'E46 échec : %', sqlerrm; end if;
+    end;
     delete from push_abonnements where endpoint like ep || '%';
     delete from vigie_config where cle = 'abonnements_max_heure';
   end;

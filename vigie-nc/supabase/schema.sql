@@ -2027,7 +2027,8 @@ $$;
 -- Alertes (notifications sur le téléphone)
 --   - chaque téléphone abonné choisit UN lieu (arrondi à ~1 km : seul ce
 --     point est gardé, sans lien avec l'empreinte du téléphone) et un
---     rayon de 3, 5 ou 10 km ;
+--     rayon de 1, 3, 5 ou 10 km (1 km : lieu arrondi à ~100 m, sinon le
+--     rayon n'aurait pas de sens ; décision de Patrice du 08/12/2026) ;
 --   - un danger (accident, route coupée, inondation, feu, danger, météo)
 --     déclenche une alerte quand une 2e personne le confirme ou qu'il est
 --     vérifié par une source officielle, une seule fois ;
@@ -2054,11 +2055,15 @@ create table if not exists push_abonnements (
   auth text not null,
   lat double precision not null,
   lng double precision not null,
-  rayon_km int not null check (rayon_km in (3, 5, 10)),
+  rayon_km int not null check (rayon_km in (1, 3, 5, 10)),
   nom text check (nom is null or char_length(nom) <= 30),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Table déjà créée avant le rayon de 1 km : contrainte remise à jour.
+alter table push_abonnements drop constraint if exists push_abonnements_rayon_km_check;
+alter table push_abonnements add constraint push_abonnements_rayon_km_check
+  check (rayon_km in (1, 3, 5, 10));
 
 create table if not exists push_envois (
   report_id uuid not null references reports(id) on delete cascade,
@@ -2125,7 +2130,7 @@ begin
   if p_lat is null or p_lng is null or not vigie_dans_nc(p_lat, p_lng) then
     raise exception 'position_hors_nc';
   end if;
-  if p_rayon_km is null or p_rayon_km not in (3, 5, 10) then
+  if p_rayon_km is null or p_rayon_km not in (1, 3, 5, 10) then
     raise exception 'rayon_invalide';
   end if;
   if not exists (select 1 from push_abonnements where endpoint = p_endpoint)
@@ -2137,8 +2142,9 @@ begin
   insert into push_abonnements (endpoint, p256dh, auth, lat, lng, rayon_km, nom)
   values (
     p_endpoint, p_p256dh, p_auth,
-    round(p_lat::numeric, 2)::double precision,
-    round(p_lng::numeric, 2)::double precision,
+    -- ~1 km d'arrondi ; ~100 m pour un rayon de 1 km
+    round(p_lat::numeric, case when p_rayon_km = 1 then 3 else 2 end)::double precision,
+    round(p_lng::numeric, case when p_rayon_km = 1 then 3 else 2 end)::double precision,
     p_rayon_km,
     left(nullif(btrim(p_nom), ''), 30)
   )
