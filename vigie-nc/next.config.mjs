@@ -23,17 +23,59 @@ const imageSources = [
   .filter(Boolean)
   .join(" ");
 
-const securityHeaders = [
-  {
-    key: "Content-Security-Policy",
-    value: [
-      `img-src ${imageSources}`,
-      "frame-ancestors 'none'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; "),
-  },
+// Sites extérieurs que le TÉLÉPHONE contacte (revue de sécurité du
+// 09/12/2026). Tout le reste est bloqué par le navigateur : un script glissé
+// dans la page ne pourrait ni se charger depuis ailleurs, ni envoyer des
+// données vers un autre serveur. À compléter si l'appli contacte un nouveau
+// site (sinon il sera bloqué : voir la console du navigateur).
+const fondsDeCarte = ["https://tile.openstreetmap.org", "https://server.arcgisonline.com", "https://api.maptiler.com"];
+const enDev = process.env.NODE_ENV === "development";
+const sources = {
+  "default-src": ["'self'"],
+  // 'unsafe-inline' : Next.js écrit ses propres petits scripts dans la page.
+  // 'wasm-unsafe-eval' : floutage des visages (MediaPipe, WebAssembly).
+  // Cloudflare : captcha Turnstile. jsDelivr : secours du floutage.
+  "script-src": [
+    "'self'",
+    "'unsafe-inline'",
+    "'wasm-unsafe-eval'",
+    ...(enDev ? ["'unsafe-eval'"] : []),
+    "https://challenges.cloudflare.com",
+    "https://cdn.jsdelivr.net",
+  ],
+  "style-src": ["'self'", "'unsafe-inline'"],
+  "img-src": [imageSources],
+  "font-src": ["'self'", "data:"],
+  "connect-src": [
+    "'self'",
+    supabaseHost && `https://${supabaseHost}`,
+    supabaseHost && `wss://${supabaseHost}`,
+    ...fondsDeCarte,
+    "https://nominatim.openstreetmap.org",
+    "https://cdn.jsdelivr.net",
+    "https://storage.googleapis.com",
+    "https://challenges.cloudflare.com",
+  ],
+  // Captcha et vignette de vigilance de Météo-France.
+  "frame-src": ["https://challenges.cloudflare.com", "https://meteo.nc"],
+  "worker-src": ["'self'", "blob:"],
+  "media-src": ["'self'", "blob:", "data:"],
+  "manifest-src": ["'self'"],
+  "frame-ancestors": ["'none'"],
+  "object-src": ["'none'"],
+  "base-uri": ["'self'"],
+  "form-action": ["'self'"],
+};
+const politique = Object.entries(sources)
+  .map(([cle, valeurs]) => `${cle} ${valeurs.filter(Boolean).join(" ")}`)
+  .concat(enDev ? [] : ["upgrade-insecure-requests"])
+  .join("; ");
+
+export const securityHeaders = [
+  { key: "Content-Security-Policy", value: politique },
+  // HTTPS obligatoire pendant un an : le téléphone refuse ensuite toute
+  // version non chiffrée du site (même si quelqu'un tape http://).
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -43,6 +85,8 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Pas d'en-tête « X-Powered-By: Next.js » (ne pas annoncer l'outil utilisé).
+  poweredByHeader: false,
   // L'ancienne adresse renvoie vers le nom de domaine (liens et QR codes
   // déjà partagés). Sauf le service worker et /api : les notifications
   // activées sur l'ancienne adresse continuent d'arriver.

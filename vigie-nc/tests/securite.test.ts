@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parLots } from "../lib/par-lots";
 import { secretValide } from "../lib/secret-serveur";
+import { creerLimiteur, ipAppelant } from "../lib/limite-requetes";
 import { nettoyerPointRoute, nettoyerResume, texteInterdit } from "../lib/ia";
 
 test("secret : le bon passe, le reste est refusé", () => {
@@ -76,4 +77,31 @@ test("IA : les textes normaux passent", () => {
   );
   // « libre » ailleurs que pour la route : permis.
   assert.equal(texteInterdit("Parking libre à côté de la mairie.", false), false);
+});
+
+// Revue de sécurité du 09/12/2026 : limite d'appels par adresse IP.
+
+test("limite : 3 appels par minute, puis refus, puis de nouveau accepté", () => {
+  const limiter = creerLimiteur(3, 60_000);
+  assert.equal(limiter("ip1", 0), true);
+  assert.equal(limiter("ip1", 1000), true);
+  assert.equal(limiter("ip1", 2000), true);
+  assert.equal(limiter("ip1", 3000), false);
+  assert.equal(limiter("ip2", 3000), true, "une autre adresse n'est pas touchée");
+  assert.equal(limiter("ip1", 60_500), true, "la minute est passée pour le 1er appel");
+});
+
+test("limite : la mémoire reste bornée", () => {
+  const limiter = creerLimiteur(1, 60_000, 10);
+  for (let i = 0; i < 100; i++) assert.equal(limiter(`ip${i}`, 0), true);
+  // ip0 a été oubliée (mémoire de 10 clés) : elle repasse.
+  assert.equal(limiter("ip0", 1), true);
+  assert.equal(limiter("ip99", 1), false);
+});
+
+test("adresse de l'appelant : première adresse transmise par Vercel", () => {
+  const r = (h: Record<string, string>) => new Request("https://exemple.nc/api", { headers: h });
+  assert.equal(ipAppelant(r({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" })), "1.2.3.4");
+  assert.equal(ipAppelant(r({ "x-real-ip": "5.6.7.8" })), "5.6.7.8");
+  assert.equal(ipAppelant(r({})), "inconnue");
 });

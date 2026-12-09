@@ -6,7 +6,12 @@
 
 import { NextResponse } from "next/server";
 import { EXEMPLE_DISTANCE_M, EXEMPLE_SIGNALEMENT, marquerEssai, nomLieuExemple } from "@/lib/alerte-exemple";
+import { creerLimiteur, ipAppelant } from "@/lib/limite-requetes";
 import { alertPayload, endpointValide, type PushPayload, pushConfigured, sendPush } from "@/lib/push-server";
+
+// 10 essais par minute et par adresse : largement assez pour tester, mais
+// pas de boucle d'envois (revue de sécurité du 09/12/2026).
+const limiter = creerLimiteur(10, 60_000);
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +19,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   if (!pushConfigured) {
     return NextResponse.json({ erreur: "alertes non configurées" }, { status: 503 });
+  }
+  if (!limiter(ipAppelant(req))) {
+    return NextResponse.json({ erreur: "trop_de_demandes" }, { status: 429 });
   }
   let body: { endpoint?: unknown; p256dh?: unknown; auth?: unknown; kind?: unknown; nom?: unknown } = {};
   try {
