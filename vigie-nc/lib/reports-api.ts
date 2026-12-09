@@ -1153,11 +1153,17 @@ interface PerimetreRow {
   lat: number;
   lng: number;
   rayon_m: number;
+  territoire?: { genre?: unknown; code?: unknown } | null;
 }
 
 function mapPerimetre(r: PerimetreRow | null | undefined): Perimetre | null {
   if (!r || typeof r.lat !== "number" || typeof r.lng !== "number" || typeof r.rayon_m !== "number") return null;
-  return { id: r.id, nom: r.nom, lat: r.lat, lng: r.lng, rayonM: r.rayon_m };
+  const p: Perimetre = { id: r.id, nom: r.nom, lat: r.lat, lng: r.lng, rayonM: r.rayon_m };
+  const t = r.territoire;
+  if (t && (t.genre === "commune" || t.genre === "province") && typeof t.code === "string") {
+    p.territoire = { genre: t.genre, code: t.code };
+  }
+  return p;
 }
 
 interface AnnonceRow {

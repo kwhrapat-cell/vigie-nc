@@ -2,7 +2,7 @@
 // réseau (cyclone, réseau saturé).
 //   - Pages : réseau d'abord (toujours la dernière version en ligne), copie
 //     en cache seulement si le réseau ne répond pas.
-//   - Fichiers de l'appli (/_next/static, icônes) : cache d'abord (leurs
+//   - Fichiers de l'appli (/_next/static, icônes, /limites/) : cache d'abord (leurs
 //     noms changent à chaque version, une copie n'est jamais périmée).
 //   - Fonds de carte OpenStreetMap : réseau d'abord (rien ne change en
 //     ligne) ; copie des dernières tuiles vues pour les afficher sans réseau.
@@ -154,7 +154,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirstPage(request));
     return;
   }
-  if (url.origin === self.location.origin && (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/"))) {
+  // /limites/ : contours des communes (nom versionné, ne change jamais).
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/limites/"))
+  ) {
     event.respondWith(cacheFirst(request, STATIQUE, MAX_STATIQUE));
     return;
   }
