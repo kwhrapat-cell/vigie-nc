@@ -39,8 +39,11 @@ function image(L: typeof Leaflet, spec: TileSpec): Leaflet.TileLayer {
 /**
  * Pose le fond `style` sur `map` (et `data-fond` sur son conteneur, pour la
  * couleur de fond pendant le chargement). Renvoie la fonction qui l'enlève.
+ * Dans l'espace Pro (thème clair, classe .theme-clair), le fond sombre par
+ * défaut « Vigie » devient « Vigie clair » ; les autres choix sont gardés.
  */
-export function poserFond(L: typeof Leaflet, map: Leaflet.Map, conteneur: HTMLElement | null, style: MapStyle): () => void {
+export function poserFond(L: typeof Leaflet, map: Leaflet.Map, conteneur: HTMLElement | null, choix: MapStyle): () => void {
+  const style: MapStyle = choix === "vigie" && conteneur?.closest(".theme-clair") ? "vigie-clair" : choix;
   const def = MAP_STYLES[style];
   conteneur?.setAttribute("data-fond", style);
   const couches: Leaflet.Layer[] = [];

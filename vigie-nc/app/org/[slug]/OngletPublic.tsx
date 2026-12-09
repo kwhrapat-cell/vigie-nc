@@ -17,7 +17,7 @@ import {
 import { libelleTerritoire, type Territoire } from "@/lib/territoire";
 import { ANNONCE_NIVEAU_LABELS, REPORT_TYPE_LABELS } from "@/lib/types";
 import { FormulaireAnnonce } from "./FormulaireAnnonce";
-import { FormulairePublication } from "./FormulairePublication";
+import { FormulairePublication, type PublicationInitiale } from "./FormulairePublication";
 
 const COULEUR_NIVEAU = {
   info: "border-lagoon/50 text-lagoon",
@@ -41,15 +41,25 @@ function finLisible(p: Publication): string {
  *   - annonces (bandeau en haut de l'appli), vues seulement dans le
  *     territoire (décisions « 1a, 2a, 3a » du 09/12/2026).
  * Publier, terminer, retirer : propriétaire, admin, opérateur.
+ * `demande` : ouvrir le formulaire d'un point (bouton « Publier un point »
+ * de l'en-tête, ou « Vérifier » du tableau de bord avec `initial`) ; un
+ * nouveau `numero` rouvre le formulaire.
  */
+export interface DemandePublication {
+  numero: number;
+  initial?: PublicationInitiale | null;
+}
+
 export function OngletPublic({
   org,
   territoire,
   onCarteChange,
+  demande,
 }: {
   org: MonOrganisation;
   territoire: Territoire | null | undefined;
   onCarteChange: () => void;
+  demande?: DemandePublication | null;
 }) {
   const aTerritoire = Boolean(org.commune_code || org.province);
   const publier = peutPublier(org.role, org.statut, aTerritoire);
@@ -59,6 +69,18 @@ export function OngletPublic({
   const [message, setMessage] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState<string | null>(null);
+  const [initial, setInitial] = useState<PublicationInitiale | null>(null);
+
+  // Formulaire ouvert depuis l'en-tête ou le tableau de bord.
+  const numeroDemande = demande?.numero ?? 0;
+  const initialDemande = demande?.initial ?? null;
+  useEffect(() => {
+    if (!numeroDemande || !publier) return;
+    setMessage(null);
+    setInitial(initialDemande);
+    setFormulaire("point");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un nouveau numéro rouvre
+  }, [numeroDemande, publier]);
 
   const charger = useCallback(async () => {
     try {
@@ -143,6 +165,7 @@ export function OngletPublic({
             disabled={!territoire}
             onClick={() => {
               setMessage(null);
+              setInitial(null);
               setFormulaire("point");
             }}
           >
@@ -192,11 +215,17 @@ export function OngletPublic({
 
       {formulaire === "point" && territoire && (
         <FormulairePublication
+          key={`${numeroDemande}-${initial ? "v" : "n"}`}
+          initial={initial}
           orgId={org.id}
           nomOrg={org.nom}
           territoire={territoire}
-          onAnnuler={() => setFormulaire(null)}
+          onAnnuler={() => {
+            setFormulaire(null);
+            setInitial(null);
+          }}
           onPublie={(resultat) => {
+            setInitial(null);
             setFormulaire(null);
             setMessage(
               resultat === "verifie_existant"

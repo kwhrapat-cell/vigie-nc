@@ -7,6 +7,7 @@ import { NC_BOUNDS } from "@/lib/map-styles";
 import type { SourceCarte } from "@/lib/org";
 import { readMapStyle } from "@/lib/preferences";
 import { emprise, type MultiPolygone } from "@/lib/territoire";
+import { couleurSur } from "@/lib/contraste";
 import { REPORT_TYPE_HEX, type ReportType } from "@/lib/types";
 
 /** Un point de la carte du tableau de bord, quelle que soit sa source. */
@@ -35,6 +36,17 @@ export function htmlForme(source: SourceCarte, couleur: string, taille = 1): str
   return `<span style="display:block;width:${t(13)}px;height:${t(13)}px;margin:${t(5)}px;border-radius:50%;background:${couleur};border:2px solid #081317"></span>`;
 }
 
+/**
+ * Repère numéroté du point de situation (maquette « C ») : rond de la
+ * couleur de la catégorie, numéro lisible dessus ; anneau lagon = vérifié
+ * par une source officielle. Seul le numéro est écrit : aucun texte saisi.
+ */
+export function htmlNumero(n: number, couleur: string, verifie: boolean, choisi = false): string {
+  const t = choisi ? 32 : 26;
+  const anneau = verifie ? "0 0 0 3px #167F78," : "";
+  return `<span style="display:flex;align-items:center;justify-content:center;width:${t}px;height:${t}px;margin:${(44 - t) / 2}px;border-radius:50%;background:${couleur};color:${couleurSur(couleur)};border:2.5px solid #fff;box-shadow:${anneau}0 2px 6px rgba(16,40,38,.4);font:700 ${choisi ? 15 : 13}px/1 var(--police-texte),Inter,sans-serif;box-sizing:border-box">${Math.max(0, Math.floor(n))}</span>`;
+}
+
 /** La même forme, en React, pour la légende et les listes. */
 export function FormeSource({ source, couleur = "#7FC9C4" }: { source: SourceCarte; couleur?: string }) {
   return <span aria-hidden className="inline-block shrink-0" dangerouslySetInnerHTML={{ __html: htmlForme(source, couleur, 0.9) }} />;
@@ -46,7 +58,8 @@ export function FormeSource({ source, couleur = "#7FC9C4" }: { source: SourceCar
  * (le détail s'affiche sous la carte, en React : aucun texte saisi par
  * quelqu'un n'est mis dans la carte). `contour` : territoire officiel de
  * l'organisation (étape 2d) : tracé, et la carte s'y cadre ; null : aucun ;
- * undefined : encore en chargement (le cadrage attend).
+ * undefined : encore en chargement (le cadrage attend). `numeros` : repères
+ * numérotés (point de situation), dans l'ordre de la liste.
  */
 export function CarteOrganisation({
   points,
@@ -54,8 +67,10 @@ export function CarteOrganisation({
   selection,
   onSelection,
   contour,
+  numeros,
 }: {
   contour?: MultiPolygone | null;
+  numeros?: Record<string, number>;
   points: PointCarte[];
   visibles: Record<SourceCarte, boolean>;
   selection: string | null;
@@ -121,13 +136,18 @@ export function CarteOrganisation({
     const affiches = points.filter((p) => visibles[p.source]).sort((a, b) => ordre[a.source] - ordre[b.source]);
     for (const p of affiches) {
       const choisi = p.id === selection;
-      const html = htmlForme(p.source, REPORT_TYPE_HEX[p.type] ?? "#7FC9C4", choisi ? 1.35 : 1);
+      const couleur = REPORT_TYPE_HEX[p.type] ?? "#7FC9C4";
+      const numero = numeros?.[p.id];
+      const html =
+        numero !== undefined
+          ? htmlNumero(numero, couleur, p.source === "officiel", choisi)
+          : htmlForme(p.source, couleur, choisi ? 1.35 : 1);
       // Zone à toucher de 44 px au moins, repère centré dedans (revue de design du 09/12/2026).
-      const taille = Math.max(choisi ? 32 : 24, 44);
+      const taille = 44;
       L.marker([p.lat, p.lng], {
         icon: L.divIcon({ className: "vigie-cible", html, iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2] }),
         keyboard: true,
-        zIndexOffset: choisi ? 1000 : ordre[p.source] * 100,
+        zIndexOffset: choisi ? 1000 : numero !== undefined ? 500 - numero : ordre[p.source] * 100,
       })
         .on("click", (e: Leaflet.LeafletMouseEvent) => {
           L.DomEvent.stopPropagation(e);
@@ -147,7 +167,7 @@ export function CarteOrganisation({
       }
       cadreFait.current = true;
     }
-  }, [prete, points, visibles, selection, contour]);
+  }, [prete, points, visibles, selection, contour, numeros]);
 
   // Contour du territoire, sous les points ; la carte s'y cadre une fois.
   useEffect(() => {
