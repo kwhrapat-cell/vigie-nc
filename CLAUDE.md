@@ -1080,10 +1080,12 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   `FormulairePublication`, règles `peutPublier` / `manquePublication` de
   lib/org.ts). Le chemin /pro (code modérateur) reste inchangé à côté
   (décision « 3a »).
-  ATTENTION (constaté le 08/12/2026 à l'essai à blanc) : la mise à jour
-  `supabase/maj-pro-2026-12-08.sql` (publier depuis /pro) n'était PAS
-  passée en production ; la migration 11 n'en dépend donc pas (limite
-  `org_publications_max_jour()` à elle).
+  La mise à jour `supabase/maj-pro-2026-12-08.sql` (publier depuis /pro)
+  n'était pas passée en production (constaté le 08/12/2026 à l'essai à
+  blanc) ; Patrice l'a lancée le 09/12/2026. La migration 11 n'en dépend
+  pas (limite `org_publications_max_jour()` à elle). En production, les
+  fonctions moderation_* ne sont exécutables que par `authenticated` (pas
+  `anon`) : l'appli s'y connecte en compte anonyme, donc ça marche.
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
