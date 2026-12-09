@@ -1137,3 +1137,19 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
 - Ne pas fusionner dans `main` sans son accord.
 - Après un changement visible, lui dire en une ou deux phrases quoi tester
   sur l'aperçu.
+
+## Revue de sécurité du 09/12/2026
+
+- `next.config.mjs` : politique de contenu (CSP) complète. Le téléphone ne
+  charge des scripts que depuis le site, Cloudflare (captcha) et jsDelivr
+  (secours du floutage) ; il ne contacte que le site, Supabase, les fonds de
+  carte, Nominatim, les fichiers du floutage et Cloudflare. **Un nouveau
+  site extérieur contacté depuis le navigateur doit être ajouté à
+  `sources`**, sinon il est bloqué (message « Refused to… » dans la
+  console). 'unsafe-inline' reste nécessaire pour les scripts de Next.js
+  (des nonces forceraient le rendu dynamique de toutes les pages).
+  HSTS un an, `poweredByHeader: false`.
+- `lib/limite-requetes.ts` : limite en mémoire par adresse IP pour les
+  routes /api sans contrôle de la base (`/api/notif-test` : 10 par minute).
+- Connexion des espaces : code par e-mail, sans mot de passe (décision de
+  Patrice du 09/12/2026 : on garde).
