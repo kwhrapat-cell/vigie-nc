@@ -225,6 +225,23 @@ begin
   if has_function_privilege('anon', 'photos_a_supprimer(integer)', 'execute') then
     raise exception 'E14 échec : photos_a_supprimer appelable sans clé serveur';
   end if;
+  -- Le serveur (routes /api) appelle sans session : ces fonctions protégées
+  -- par le secret doivent rester ouvertes à anon (panne du 09/12/2026).
+  if not (has_function_privilege('anon', 'notif_destinataires(text, uuid)', 'execute')
+          and has_function_privilege('anon', 'notif_fin_destinataires(text, uuid)', 'execute')
+          and has_function_privilege('anon', 'notif_echecs(text, text[])', 'execute')
+          and has_function_privilege('anon', 'annonce_destinataires(text, uuid)', 'execute')
+          and has_function_privilege('anon', 'moderation_alertes_destinataires(text)', 'execute')
+          and has_function_privilege('anon', 'ia_temoignages(text, uuid)', 'execute')
+          and has_function_privilege('anon', 'moderation_ia_essai(text)', 'execute')) then
+    raise exception 'E14 échec : le serveur ne peut plus envoyer les notifications';
+  end if;
+  -- Les écrans de modération passent par une session.
+  if has_function_privilege('anon', 'moderation_verifier(text)', 'execute')
+     or has_function_privilege('anon', 'moderation_prolonger(text, uuid, int)', 'execute')
+     or has_function_privilege('anon', 'moderation_publications(text)', 'execute') then
+    raise exception 'E14 échec : modération appelable sans session';
+  end if;
 
   -- E15 : le temps réel a reçu des signaux (sans contenu)
   select count(*) into v_n from vigie_signal where created_at >= now();
@@ -544,7 +561,7 @@ begin
   if not exists (select 1 from signalements_proches_v3(lat0, lng0, 20000) s where s.id = v_chantier) then
     raise exception 'E29 échec : chantier remis absent de la carte';
   end if;
-  if not has_function_privilege('anon', 'moderation_chantier(text, uuid, text, date)', 'execute') then
+  if not has_function_privilege('authenticated', 'moderation_chantier(text, uuid, text, date)', 'execute') then
     raise exception 'E29 échec : la modération ne peut pas appeler moderation_chantier';
   end if;
   delete from moderateurs where nom = 'Essai chantiers';
@@ -1690,9 +1707,12 @@ begin
       if sqlerrm not like '%trop_de_publications%' then raise exception 'E48 échec : %', sqlerrm; end if;
     end;
 
-    if not has_function_privilege('anon', 'moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text)', 'execute')
-       or not has_function_privilege('anon', 'moderation_publications(text)', 'execute')
-       or not has_function_privilege('anon', 'moderation_prolonger(text, uuid, int)', 'execute')
+    if not has_function_privilege('authenticated', 'moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text)', 'execute')
+       or has_function_privilege('anon', 'moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text)', 'execute')
+       or not has_function_privilege('authenticated', 'moderation_publications(text)', 'execute')
+       or has_function_privilege('anon', 'moderation_publications(text)', 'execute')
+       or not has_function_privilege('authenticated', 'moderation_prolonger(text, uuid, int)', 'execute')
+       or has_function_privilege('anon', 'moderation_prolonger(text, uuid, int)', 'execute')
        or has_function_privilege('anon', 'vigie_pro_publications_max_jour()', 'execute') then
       raise exception 'E48 échec : droits de l''Espace Pro';
     end if;
