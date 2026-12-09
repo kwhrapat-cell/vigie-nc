@@ -114,7 +114,7 @@ export default function HistoriquePage() {
             aria-selected={effectiveScope === v}
             disabled={v === "zone" && noPosition}
             onClick={() => setScope(v)}
-            className={`rounded-lg py-2 text-[14px] font-medium disabled:opacity-40 ${
+            className={`min-h-[44px] rounded-lg py-2 text-[14px] font-medium disabled:opacity-40 ${
               effectiveScope === v ? "bg-primary text-white" : "text-mist-dim"
             }`}
           >
@@ -136,7 +136,7 @@ export default function HistoriquePage() {
             role="tab"
             aria-selected={tab === v}
             onClick={() => setTab(v)}
-            className={`pb-2 text-[15px] font-medium border-b-2 -mb-px ${
+            className={`min-h-[44px] px-1 pb-2 text-[15px] font-medium border-b-2 -mb-px ${
               tab === v ? "border-lagoon text-mist" : "border-transparent text-mist-dim"
             }`}
           >

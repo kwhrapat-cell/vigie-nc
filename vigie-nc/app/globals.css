@@ -175,6 +175,14 @@ html.mode-demo {
   animation: ring-pulse 2.4s ease-out infinite;
 }
 
+/* Zone à toucher (44 px) autour d'un repère plus petit : le repère reste
+   centré, seule la surface qui réagit au doigt grandit. */
+.vigie-cible {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Pastille chiffrée : plusieurs signalements regroupés */
 .vigie-cluster {
   border-radius: 9999px;
@@ -279,9 +287,9 @@ html .leaflet-container .leaflet-bar {
   box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
 }
 html .leaflet-container .leaflet-bar a {
-  width: 40px;
-  height: 40px;
-  line-height: 38px;
+  width: 44px;
+  height: 44px;
+  line-height: 42px;
   font-size: 20px;
   background: rgba(8, 19, 23, 0.92);
   color: #eaf6f4;

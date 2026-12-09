@@ -316,7 +316,7 @@ export function AnnonceBanner({
             saveHidden(next);
             setIndex(0);
           }}
-          className={`flex min-h-[40px] w-full items-center gap-2 rounded-full border px-3 text-left text-[14px] ${s.box}`}
+          className={`flex min-h-[44px] w-full items-center gap-2 rounded-full border px-3 text-left text-[14px] ${s.box}`}
         >
           <span className={s.accent}>
             <MegaphoneIcon />

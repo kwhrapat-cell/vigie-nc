@@ -122,9 +122,10 @@ export function CarteOrganisation({
     for (const p of affiches) {
       const choisi = p.id === selection;
       const html = htmlForme(p.source, REPORT_TYPE_HEX[p.type] ?? "#7FC9C4", choisi ? 1.35 : 1);
-      const taille = choisi ? 32 : 24;
+      // Zone à toucher de 44 px au moins, repère centré dedans (revue de design du 09/12/2026).
+      const taille = Math.max(choisi ? 32 : 24, 44);
       L.marker([p.lat, p.lng], {
-        icon: L.divIcon({ className: "", html, iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2] }),
+        icon: L.divIcon({ className: "vigie-cible", html, iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2] }),
         keyboard: true,
         zIndexOffset: choisi ? 1000 : ordre[p.source] * 100,
       })
