@@ -199,9 +199,9 @@ export default function SosPage() {
                 { n: "17", l: "Police / gend." },
                 { n: "18", l: "Pompiers" },
               ].map((s) => (
-                <a key={s.n} href={`tel:${s.n}`} className="min-h-[44px] rounded-lg bg-danger py-2 text-center text-white">
+                <a key={s.n} href={`tel:${s.n}`} className="min-h-[52px] rounded-lg bg-danger-strong py-2 text-center text-white">
                   <span className="block font-display font-bold text-[18px] leading-tight">{s.n}</span>
-                  <span className="block text-[12px] opacity-90">{s.l}</span>
+                  <span className="block text-[12.5px]">{s.l}</span>
                 </a>
               ))}
             </div>
@@ -213,10 +213,10 @@ export default function SosPage() {
                 ? `SMS prêt pour ${contactsCount} contact${contactsCount > 1 ? "s" : ""} d'urgence`
                 : "Aucun contact d'urgence enregistré"}
               {smsHref && (
-                <a href={smsHref} className="block text-[13px] text-lagoon underline">Rouvrir le SMS</a>
+                <a href={smsHref} className="flex min-h-[44px] items-center text-[13px] text-lagoon underline">Rouvrir le SMS</a>
               )}
             </span>
-            <Link href="/contacts" className="text-[13px] text-lagoon underline shrink-0">
+            <Link href="/contacts" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13.5px] text-lagoon underline shrink-0">
               {contactsCount > 0 ? "Gérer" : "Ajouter"}
             </Link>
           </li>
@@ -225,7 +225,7 @@ export default function SosPage() {
               <span className="w-2.5 h-2.5 rounded-full bg-ok" />
               <span className="flex-1">
                 Ta position est prête à envoyer
-                <a href={mapsLink} target="_blank" rel="noopener noreferrer" className="block text-[13px] text-lagoon underline">
+                <a href={mapsLink} target="_blank" rel="noopener noreferrer" className="flex min-h-[44px] items-center text-[13px] text-lagoon underline">
                   Voir ma position
                 </a>
               </span>
