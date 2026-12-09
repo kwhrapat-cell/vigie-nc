@@ -247,7 +247,8 @@ export function ReportDetail({
                     ? `Signalé ${rel.people} fois sur place`
                     : "Pas encore signalé sur place"
                   : rel.people > 1
-                    ? `Signalé ${rel.people} fois`
+                    ? // Le badge dit déjà « Plusieurs signalements » : on donne juste le nombre
+                      `${rel.people} au total`
                     : "1 seul signalement pour l'instant"}
             </span>
             {report.riskLevel && (
@@ -335,9 +336,8 @@ export function ReportDetail({
                 aria-pressed={report.myVote === "present"}
                 onClick={() => vote("present")}
                 className={`min-h-[52px] rounded-xl py-3 text-[15.5px] font-semibold disabled:opacity-50 border ${
-                  report.myVote === "present"
-                    ? "bg-ok text-void border-ok"
-                    : "bg-ok/10 text-ok border-ok/40"
+                  // Neutre tant qu'on n'a pas voté : sinon on croit le bouton déjà choisi
+                  report.myVote === "present" ? "bg-ok text-void border-ok" : "border-line bg-panel-2 text-mist"
                 }`}
               >
                 {busy === "present" ? "Envoi…" : "Toujours là"}
