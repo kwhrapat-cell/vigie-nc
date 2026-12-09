@@ -5035,38 +5035,56 @@ grant execute on function creer_signalement_v3(report_type, double precision, do
 grant execute on function voter_signalement_v3(uuid, text, double precision, double precision) to authenticated;
 grant execute on function relayer_signalement_v3(report_type, double precision, double precision, text, text) to authenticated;
 grant execute on function signaler_contenu_v3(uuid, text) to authenticated;
-grant execute on function moderation_verifier(text) to anon, authenticated;
-grant execute on function moderation_liste(text, text) to anon, authenticated;
-grant execute on function moderation_action(text, uuid, text, text) to anon, authenticated;
-grant execute on function moderation_chantier(text, uuid, text, date) to anon, authenticated;
+revoke execute on function moderation_verifier(text) from public, anon;
+grant execute on function moderation_verifier(text) to authenticated;
+revoke execute on function moderation_liste(text, text) from public, anon;
+grant execute on function moderation_liste(text, text) to authenticated;
+revoke execute on function moderation_action(text, uuid, text, text) from public, anon;
+grant execute on function moderation_action(text, uuid, text, text) to authenticated;
+revoke execute on function moderation_chantier(text, uuid, text, date) from public, anon;
+grant execute on function moderation_chantier(text, uuid, text, date) to authenticated;
 -- Vigie NC Pro : publier, lister et prolonger les points officiels (code
 -- du modérateur obligatoire).
 revoke execute on function vigie_pro_publications_max_jour() from public, anon, authenticated;
-grant execute on function moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text) to anon, authenticated;
-grant execute on function moderation_publications(text) to anon, authenticated;
-grant execute on function moderation_prolonger(text, uuid, int) to anon, authenticated;
+revoke execute on function moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text) from public, anon;
+grant execute on function moderation_publier_officiel(text, report_type, double precision, double precision, text, text, int, date, boolean, text) to authenticated;
+revoke execute on function moderation_publications(text) from public, anon;
+grant execute on function moderation_publications(text) to authenticated;
+revoke execute on function moderation_prolonger(text, uuid, int) from public, anon;
+grant execute on function moderation_prolonger(text, uuid, int) to authenticated;
 grant execute on function notif_abonner(text, text, text, double precision, double precision, integer, text) to anon, authenticated;
 grant execute on function notif_mon_abonnement(text) to anon, authenticated;
 grant execute on function notif_desabonner(text) to anon, authenticated;
+-- Appelées par le SERVEUR (routes /api, client sans session : rôle anon).
+-- Protégées par le secret partagé (vigie_secret_notif_ok) ou le code de
+-- modérateur : ne jamais les réserver à « authenticated », sinon plus aucune
+-- notification ne part (panne constatée le 09/12/2026).
 grant execute on function notif_destinataires(text, uuid) to anon, authenticated;
 grant execute on function notif_echecs(text, text[]) to anon, authenticated;
-grant execute on function moderation_alertes_activer(text, text, text, text) to anon, authenticated;
-grant execute on function moderation_alertes_etat(text, text) to anon, authenticated;
-grant execute on function moderation_alertes_desactiver(text, text) to anon, authenticated;
+revoke execute on function moderation_alertes_activer(text, text, text, text) from public, anon;
+grant execute on function moderation_alertes_activer(text, text, text, text) to authenticated;
+revoke execute on function moderation_alertes_etat(text, text) from public, anon;
+grant execute on function moderation_alertes_etat(text, text) to authenticated;
+revoke execute on function moderation_alertes_desactiver(text, text) from public, anon;
+grant execute on function moderation_alertes_desactiver(text, text) to authenticated;
 grant execute on function moderation_alertes_destinataires(text) to anon, authenticated;
 grant execute on function moderation_alertes_echecs(text, text[]) to anon, authenticated;
 -- Chiffres d'utilisation : comptage avec une session seulement ; lecture
 -- des totaux avec un code de modérateur.
 revoke execute on function vigie_presence(text) from public, anon;
 grant execute on function vigie_presence(text) to authenticated;
-grant execute on function moderation_statistiques(text) to anon, authenticated;
+revoke execute on function moderation_statistiques(text) from public, anon;
+grant execute on function moderation_statistiques(text) to authenticated;
 
 -- Annonces générales : lecture pour tous ; publication et retrait avec le
 -- code d'un modérateur ; destinataires avec le secret du serveur d'envoi.
 grant execute on function annonces_actives() to anon, authenticated;
-grant execute on function moderation_annonce_publier(text, text, text, text, int, boolean) to anon, authenticated;
-grant execute on function moderation_annonce_retirer(text, uuid) to anon, authenticated;
-grant execute on function moderation_annonces(text) to anon, authenticated;
+revoke execute on function moderation_annonce_publier(text, text, text, text, int, boolean) from public, anon;
+grant execute on function moderation_annonce_publier(text, text, text, text, int, boolean) to authenticated;
+revoke execute on function moderation_annonce_retirer(text, uuid) from public, anon;
+grant execute on function moderation_annonce_retirer(text, uuid) to authenticated;
+revoke execute on function moderation_annonces(text) from public, anon;
+grant execute on function moderation_annonces(text) to authenticated;
 grant execute on function annonce_destinataires(text, uuid) to anon, authenticated;
 
 -- Résumé automatique : les fonctions internes ne s'appellent pas depuis
@@ -5091,7 +5109,8 @@ grant execute on function ia_photo_autoriser() to authenticated;
 -- peut planter avant), lecture avec un code de modérateur.
 revoke execute on function vigie_texte_erreur(text, int) from public, anon, authenticated;
 grant execute on function vigie_erreur_signaler(text, text, text) to anon, authenticated;
-grant execute on function moderation_erreurs(text) to anon, authenticated;
+revoke execute on function moderation_erreurs(text) from public, anon;
+grant execute on function moderation_erreurs(text) to authenticated;
 -- Trajet favori : réglage avec l'adresse d'abonnement du téléphone (comme
 -- les alertes) ; point sur le trajet ouvert à tous (la carte est publique) ;
 -- calcul d'itinéraire avec une session ; envois avec le secret du serveur.
@@ -5103,7 +5122,8 @@ revoke execute on function vigie_trajets_appeler() from public, anon, authentica
 revoke execute on function vigie_signal_fin_alerte() from public, anon, authenticated;
 grant execute on function trajet_enregistrer(text, jsonb, int, text, text, boolean) to anon, authenticated;
 grant execute on function trajet_mon(text) to anon, authenticated;
-grant execute on function trajet_supprimer(text) to anon, authenticated;
+revoke execute on function trajet_supprimer(text) from public, anon;
+grant execute on function trajet_supprimer(text) to authenticated;
 grant execute on function trajet_signalements(jsonb) to anon, authenticated;
 grant execute on function trajet_memoire_inondations(jsonb) to anon, authenticated;
 revoke execute on function trajet_itineraire_autoriser() from public, anon;

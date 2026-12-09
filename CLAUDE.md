@@ -1089,9 +1089,17 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   La mise à jour `supabase/maj-pro-2026-12-08.sql` (publier depuis /pro)
   n'était pas passée en production (constaté le 08/12/2026 à l'essai à
   blanc) ; Patrice l'a lancée le 09/12/2026. La migration 11 n'en dépend
-  pas (limite `org_publications_max_jour()` à elle). En production, les
-  fonctions moderation_* ne sont exécutables que par `authenticated` (pas
-  `anon`) : l'appli s'y connecte en compte anonyme, donc ça marche.
+  pas (limite `org_publications_max_jour()` à elle). Les fonctions
+  moderation_* (et trajet_supprimer) ne sont exécutables que par
+  `authenticated` (pas `anon`) : l'appli s'y connecte en compte anonyme.
+  MAIS les fonctions appelées par le SERVEUR (routes /api, client sans
+  session = rôle anon) restent ouvertes à anon, protégées par le secret
+  partagé ou le code : notif_destinataires, notif_fin_destinataires,
+  notif_echecs, annonce_destinataires, moderation_alertes_destinataires,
+  moderation_alertes_echecs, ia_temoignages, ia_enregistrer_resume,
+  trajet_avant_depart, moderation_ia_essai. Le 09/12/2026, elles avaient été
+  réservées à authenticated en production, hors du code : plus aucune
+  notification ne partait. Réparé par la migration 14 (essai E14).
   ANNONCES D'UN ESPACE (décisions « 1a, 2a, 3a » de Patrice du 09/12/2026 :
   vue seulement DANS la commune ou la province, signée du nom de l'espace).
   Migration 12 (partie publique, même contenu que schema.sql) : colonnes
