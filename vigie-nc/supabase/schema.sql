@@ -3925,6 +3925,25 @@ create index if not exists annonces_created_idx on annonces (created_at desc);
 -- seulement dans ce périmètre. Nul = toute la Calédonie.
 alter table annonces add column if not exists perimetre_id text
   references perimetres(id) on update cascade;
+-- Annonce d'une commune ou d'une province publiée depuis un espace
+-- Organisations (décisions « 1a, 2a, 3a » de Patrice du 09/12/2026) : vue
+-- seulement DANS son territoire officiel (table communes_nc, migration 08),
+-- notifiée aux abonnés dont la zone d'alerte le touche. zone_lat / zone_lng
+-- / zone_rayon_m : cercle qui contient tout le territoire (premier tri du
+-- téléphone, et seul tri des anciennes versions de l'appli). Le lien vers
+-- l'espace (organization_id) est ajouté par la migration 13.
+alter table annonces add column if not exists organization_id uuid;
+alter table annonces add column if not exists commune_code text;
+alter table annonces add column if not exists province text;
+alter table annonces add column if not exists zone_lat double precision;
+alter table annonces add column if not exists zone_lng double precision;
+alter table annonces add column if not exists zone_rayon_m int;
+alter table annonces drop constraint if exists annonces_un_seul_territoire;
+alter table annonces add constraint annonces_un_seul_territoire check (
+  num_nonnulls(perimetre_id, commune_code, province) <= 1
+  and (commune_code is null and province is null
+       or zone_lat is not null and zone_lng is not null and zone_rayon_m > 0)
+);
 
 create table if not exists vigie_annonce_signal (
   id bigint generated always as identity primary key,
@@ -3967,11 +3986,69 @@ as $$
     E' \n\t');
 $$;
 
+-- Zone d'une annonce telle que l'appli la lit : nulle = toute la
+-- Calédonie ; périmètre (cercle) d'un agent de /pro ; ou territoire d'un
+-- espace Organisations : cercle englobant + « territoire » (le téléphone
+-- vérifie ensuite avec le contour de la commune, public/communes-nc.json).
+create or replace function vigie_annonce_zone(
+  p_perimetre text, p_commune text, p_province text, p_source text,
+  p_lat double precision, p_lng double precision, p_rayon_m int
+)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when p_perimetre is not null then vigie_perimetre_json(p_perimetre)
+    when p_commune is not null or p_province is not null then jsonb_build_object(
+      'id', coalesce(p_commune, p_province),
+      'nom', coalesce(p_source, ''),
+      'lat', p_lat,
+      'lng', p_lng,
+      'rayon_m', p_rayon_m,
+      'territoire', jsonb_build_object(
+        'genre', case when p_commune is not null then 'commune' else 'province' end,
+        'code', coalesce(p_commune, p_province)))
+  end;
+$$;
+
+-- Une zone d'alerte (lieu + rayon) touche-t-elle la zone de l'annonce ?
+-- Toute la Calédonie : oui ; périmètre de /pro : cercle ; territoire d'un
+-- espace : limites officielles (communes_nc n'est lue que pour celles-là).
+create or replace function vigie_zone_touche_annonce(
+  p_perimetre text, p_commune text, p_province text,
+  p_lat double precision, p_lng double precision, p_rayon_m int
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if p_commune is null and p_province is null then
+    return vigie_zone_touche_perimetre(p_perimetre, p_lat, p_lng, p_rayon_m);
+  end if;
+  if p_lat is null or p_lng is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from communes_nc c
+    where (c.code = p_commune or c.province = p_province)
+      and st_dwithin(c.geom::geography, st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography,
+                     greatest(coalesce(p_rayon_m, 0), 0))
+  );
+end;
+$$;
+
 -- RPC : annonces en cours (tout le monde, sans session). Les plus graves
 -- d'abord, puis les plus récentes. Jamais qui les a publiées.
 -- « zone » : nulle = toute la Calédonie ; sinon le périmètre de la
--- commune (centre + rayon), et le téléphone ne la montre que s'il est
--- dedans. 5 annonces pour toute la Calédonie au plus, 30 des communes.
+-- commune (centre + rayon) ou le territoire d'un espace, et le téléphone
+-- ne la montre que s'il est dedans. 5 annonces pour toute la Calédonie au
+-- plus, 60 des communes et provinces.
 create or replace function annonces_actives()
 returns jsonb
 language sql
@@ -3986,19 +4063,21 @@ as $$
       'source', a.source,
       'created_at', a.created_at,
       'expires_at', a.expires_at,
-      'zone', vigie_perimetre_json(a.perimetre_id)
+      'zone', vigie_annonce_zone(a.perimetre_id, a.commune_code, a.province, a.source, a.zone_lat, a.zone_lng, a.zone_rayon_m)
     ) order by case a.niveau when 'urgence' then 0 when 'vigilance' then 1 else 2 end, a.created_at desc),
     '[]'::jsonb)
   from (
     (select * from annonces
-     where retiree_at is null and expires_at > now() and perimetre_id is null
+     where retiree_at is null and expires_at > now()
+       and perimetre_id is null and commune_code is null and province is null
      order by created_at desc
      limit 5)
     union all
     (select * from annonces
-     where retiree_at is null and expires_at > now() and perimetre_id is not null
+     where retiree_at is null and expires_at > now()
+       and (perimetre_id is not null or commune_code is not null or province is not null)
      order by created_at desc
-     limit 30)
+     limit 60)
   ) a;
 $$;
 
@@ -4047,16 +4126,19 @@ begin
     raise exception 'annonce_notif_info';
   end if;
 
-  -- Garde-fous comptés par périmètre (toute la Calédonie = nul)
+  -- Garde-fous comptés par périmètre (toute la Calédonie = nul ; les
+  -- annonces des espaces Organisations ont leurs propres limites)
   if (select count(*) from annonces
       where created_at > now() - interval '24 hours'
-        and perimetre_id is not distinct from v_perimetre) >= 10 then
+        and perimetre_id is not distinct from v_perimetre
+        and commune_code is null and province is null) >= 10 then
     raise exception 'trop_d_annonces';
   end if;
   if v_notifier
      and (select count(*) from annonces
           where notifier and created_at > now() - interval '24 hours'
-            and perimetre_id is not distinct from v_perimetre) >= 3 then
+            and perimetre_id is not distinct from v_perimetre
+            and commune_code is null and province is null) >= 3 then
     raise exception 'trop_de_notifications';
   end if;
 
@@ -4160,7 +4242,7 @@ begin
       'auteur', (select j.moderateur from moderation_journal j
                  where j.action = 'annonce_publier' and j.detail = a.id::text
                  order by j.created_at limit 1),
-      'zone', vigie_perimetre_json(a.perimetre_id)
+      'zone', vigie_annonce_zone(a.perimetre_id, a.commune_code, a.province, a.source, a.zone_lat, a.zone_lng, a.zone_rayon_m)
     ) order by a.created_at desc), '[]'::jsonb)
   into v_liste
   from (
@@ -4179,17 +4261,20 @@ begin
                 where vigie_zone_touche_perimetre(v_perimetre, p.lat, p.lng, p.rayon_km * 1000)),
     'notifiees_24h', (select count(*) from annonces
                       where notifier and created_at > now() - interval '24 hours'
-                        and perimetre_id is not distinct from v_perimetre),
+                        and perimetre_id is not distinct from v_perimetre
+                        and commune_code is null and province is null),
     'publiees_24h', (select count(*) from annonces
                      where created_at > now() - interval '24 hours'
-                       and perimetre_id is not distinct from v_perimetre)
+                       and perimetre_id is not distinct from v_perimetre
+                       and commune_code is null and province is null)
   );
 end;
 $$;
 
 -- RPC (serveur d'envoi) : l'annonce et TOUS les téléphones abonnés aux
 -- alertes, quel que soit leur lieu (annonce d'une commune : ceux dont la
--- zone d'alerte touche son périmètre). Remis une seule fois par annonce.
+-- zone d'alerte touche son périmètre, ou son territoire officiel pour un
+-- espace Organisations). Remis une seule fois par annonce.
 create or replace function annonce_destinataires(p_secret text, p_annonce_id uuid)
 returns jsonb
 language plpgsql
@@ -4222,12 +4307,14 @@ begin
       'source', v_a.source,
       'expires_at', v_a.expires_at,
       'actif', (v_a.retiree_at is null and v_a.expires_at > now()),
-      'zone', vigie_perimetre_json(v_a.perimetre_id)
+      'zone', vigie_annonce_zone(v_a.perimetre_id, v_a.commune_code, v_a.province, v_a.source,
+                                 v_a.zone_lat, v_a.zone_lng, v_a.zone_rayon_m)
     ),
     'abonnements', case when coalesce(v_premiere, false) then coalesce(
       (select jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'p256dh', p.p256dh, 'auth', p.auth))
        from push_abonnements p
-       where vigie_zone_touche_perimetre(v_a.perimetre_id, p.lat, p.lng, p.rayon_km * 1000)),
+       where vigie_zone_touche_annonce(v_a.perimetre_id, v_a.commune_code, v_a.province,
+                                       p.lat, p.lng, p.rayon_km * 1000)),
       '[]'::jsonb) else '[]'::jsonb end
   );
 end;
@@ -4923,6 +5010,8 @@ revoke execute on function vigie_cle_session() from public, anon, authenticated;
 revoke execute on function vigie_emettre_signal() from public, anon, authenticated;
 revoke execute on function vigie_emettre_signal_annonce() from public, anon, authenticated;
 revoke execute on function vigie_texte_annonce(text) from public, anon, authenticated;
+revoke execute on function vigie_annonce_zone(text, text, text, text, double precision, double precision, int) from public, anon, authenticated;
+revoke execute on function vigie_zone_touche_annonce(text, text, text, double precision, double precision, int) from public, anon, authenticated;
 revoke execute on function vigie_photos_jours() from public, anon, authenticated;
 revoke execute on function photos_a_supprimer(int) from public, anon, authenticated;
 revoke execute on function photos_supprimees(text[]) from public, anon, authenticated;
