@@ -15,6 +15,9 @@ import { NC_BOUNDS } from "@/lib/map-styles";
 import { poserFond } from "@/lib/fond-carte";
 import type { MapStyle } from "@/lib/preferences";
 import { getReliability } from "@/lib/reliability";
+
+// Taille minimale d'une zone à toucher (règle du design : 44 px).
+const CIBLE_MIN_PX = 44;
 import {
   Category,
   CATEGORY_HEX,
@@ -301,10 +304,10 @@ export function LiveMap({
         const color = dominantColor(c.items);
         L.marker([c.lat, c.lng], {
           icon: L.divIcon({
-            className: "",
+            className: "vigie-cible",
             html: `<div class="vigie-cluster" style="width:${size}px;height:${size}px;background:${color};color:${couleurSur(color)};box-shadow:0 0 0 5px ${color}40,0 6px 14px -4px rgba(0,0,0,.6)">${n}</div>`,
-            iconSize: [size, size],
-            iconAnchor: [size / 2, size / 2],
+            iconSize: [Math.max(size, CIBLE_MIN_PX), Math.max(size, CIBLE_MIN_PX)],
+            iconAnchor: [Math.max(size, CIBLE_MIN_PX) / 2, Math.max(size, CIBLE_MIN_PX) / 2],
           }),
           keyboard: true,
           title: `${n} signalements — toucher pour zoomer`,
@@ -339,7 +342,7 @@ export function LiveMap({
 
         L.marker([r.lat, r.lng], {
           icon: L.divIcon({
-            className: "",
+            className: "vigie-cible",
             html: `<div class="${classes}">${
               pulse
                 ? `<span class="ring" style="background:${color}22;border:1px solid ${color}"></span>`
@@ -347,8 +350,10 @@ export function LiveMap({
             }<span class="core" style="background:${color};color:${couleurSur(color)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${
               REPORT_TYPE_ICON[r.type]
             }</svg></span></div>`,
-            iconSize: [30, 30],
-            iconAnchor: [15, 15],
+            // Zone à toucher de 44 px autour du repère de 30 px (revue de
+            // design du 09/12/2026 : avec des gants, 30 px ne suffisent pas).
+            iconSize: [CIBLE_MIN_PX, CIBLE_MIN_PX],
+            iconAnchor: [CIBLE_MIN_PX / 2, CIBLE_MIN_PX / 2],
           }),
           keyboard: true,
           title: ahead ? `${r.label} — devant toi` : ancien ? `${r.label} — ancien, à revérifier` : r.label,

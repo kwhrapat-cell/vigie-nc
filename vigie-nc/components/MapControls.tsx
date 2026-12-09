@@ -52,7 +52,7 @@ export function ZoneSelector({
             title={sansPosition ? "Position nécessaire" : o.title}
             disabled={disabled}
             onClick={() => (sansPosition ? onSansPosition?.() : onChange(o.value))}
-            className={`relative min-w-[44px] h-9 rounded-full px-2.5 text-[14px] font-medium transition-colors disabled:opacity-40 ${
+            className={`relative min-w-[44px] h-11 rounded-full px-2.5 text-[14px] font-medium transition-colors disabled:opacity-40 ${
               sansPosition ? "opacity-60" : ""
             } before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${
               selected ? "bg-primary text-white" : "text-mist-dim"
