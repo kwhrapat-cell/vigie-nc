@@ -140,27 +140,37 @@ export function MonImpact() {
         ))}
       </div>
 
-      <h3 className="mt-4 mb-2 text-[14px] font-semibold">Badges</h3>
-      <ul className="grid grid-cols-2 gap-2">
-        {BADGES.map((b) => {
-          const ok = b.obtenu(impact);
-          return (
-            <li
-              key={b.id}
-              className={`rounded-lg border px-2.5 py-2 ${ok ? "border-lagoon/50 bg-lagoon/10" : "border-line bg-void/30"}`}
-            >
-              <span className={`block text-[22px] leading-none ${ok ? "" : "grayscale opacity-40"}`} aria-hidden="true">
-                {b.emoji}
-              </span>
-              <span className={`block mt-1 text-[14px] font-semibold ${ok ? "text-mist" : "text-mist-dim"}`}>
-                {b.nom}
-                <span className="sr-only">{ok ? " : obtenu" : " : pas encore"}</span>
-              </span>
-              {!ok && <span className="block text-[12px] leading-snug text-mist-dim">{b.comment}</span>}
-            </li>
-          );
-        })}
-      </ul>
+      {/* Badges repliés (revue de design du 09/12/2026) : 10 cartes prenaient un écran entier. */}
+      <details className="group mt-4">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-[14px] font-semibold [&::-webkit-details-marker]:hidden">
+          <span>
+            Badges <span className="font-normal text-mist-dim">· {BADGES.filter((b) => b.obtenu(impact)).length} sur {BADGES.length}</span>
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 text-mist-dim transition-transform group-open:rotate-90" aria-hidden="true">
+            <path d="M9 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </summary>
+        <ul className="grid grid-cols-2 gap-2">
+          {BADGES.map((b) => {
+            const ok = b.obtenu(impact);
+            return (
+              <li
+                key={b.id}
+                className={`rounded-lg border px-2.5 py-2 ${ok ? "border-lagoon/50 bg-lagoon/10" : "border-line bg-void/30"}`}
+              >
+                <span className={`block text-[22px] leading-none ${ok ? "" : "grayscale opacity-40"}`} aria-hidden="true">
+                  {b.emoji}
+                </span>
+                <span className={`block mt-1 text-[14px] font-semibold ${ok ? "text-mist" : "text-mist-dim"}`}>
+                  {b.nom}
+                  <span className="sr-only">{ok ? " : obtenu" : " : pas encore"}</span>
+                </span>
+                {!ok && <span className="block text-[12px] leading-snug text-mist-dim">{b.comment}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
 
       <p className="mt-3 text-[12px] text-mist-dim">
         Tout reste sur ton téléphone : pas de nom, pas de classement. Ton cagou, toi seul le vois.
