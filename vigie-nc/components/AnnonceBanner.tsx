@@ -92,33 +92,36 @@ function RappelCarte({ annonceId }: { annonceId: string }) {
   }, [annonceId]);
   if (!visible) return null;
   return (
-    <div className="mt-1 mb-1 border-t border-white/10 pt-2.5 pl-[38px]">
-      <p className="text-[14px] leading-snug text-mist">
-        Le réseau peut couper : garde la carte de ta zone sur ton téléphone, tant que ça capte.
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Link
-          href="/carte-hors-ligne?auto=zone"
-          className="flex min-h-[44px] items-center rounded-lg bg-primary px-3.5 text-[14px] font-semibold text-white"
-        >
-          Télécharger la carte
-        </Link>
-        <button
-          type="button"
-          onClick={() => {
-            const liste = [...lireListe(RAPPEL_PLUS_TARD_KEY).filter((x) => x !== annonceId), annonceId].slice(-20);
-            try {
-              window.localStorage.setItem(RAPPEL_PLUS_TARD_KEY, JSON.stringify(liste));
-            } catch {
-              // sans stockage : caché pour cette visite seulement
-            }
-            setVisible(false);
-          }}
-          className="min-h-[44px] rounded-lg border border-white/15 px-3.5 text-[14px] font-medium text-mist-dim"
-        >
-          Plus tard
-        </button>
-      </div>
+    // Une seule ligne (revue de design du 09/12/2026) : la version en deux
+    // lignes + phrase cachait la carte à la première ouverture.
+    <div className="mt-1 mb-1 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2 pl-[38px]">
+      <Link
+        href="/carte-hors-ligne?auto=zone"
+        aria-label="Le réseau peut couper : garder la carte de ta zone sur ton téléphone"
+        className="flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-3.5 text-[14px] font-semibold text-white"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden>
+          <path d="M12 15V3" strokeLinecap="round" />
+          <path d="m7 10 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" strokeLinecap="round" />
+        </svg>
+        Garder la carte
+      </Link>
+      <button
+        type="button"
+        onClick={() => {
+          const liste = [...lireListe(RAPPEL_PLUS_TARD_KEY).filter((x) => x !== annonceId), annonceId].slice(-20);
+          try {
+            window.localStorage.setItem(RAPPEL_PLUS_TARD_KEY, JSON.stringify(liste));
+          } catch {
+            // sans stockage : caché pour cette visite seulement
+          }
+          setVisible(false);
+        }}
+        className="min-h-[44px] rounded-lg px-3 text-[14px] font-medium text-mist-dim"
+      >
+        Plus tard
+      </button>
     </div>
   );
 }

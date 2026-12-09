@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   ASTUCE_CARTE_KEY,
   astuceCarteAMontrer,
+  astuceCartePermise,
   CHARGEMENT_LENT_MS,
   ecrireAstuceCarteVue,
   LEGENDE,
@@ -17,6 +18,7 @@ import {
   TYPE_EXEMPLE,
 } from "../lib/legende";
 import { ACCUEIL_KEY, ASTUCE_SIGNALER_KEY } from "../lib/tuto";
+import { AUCUN_BANDEAU, bandeauAffiche } from "../lib/bandeaux";
 import { RADIUS_OPTIONS_KM } from "../lib/preferences";
 import { REPORT_TYPE_CATEGORY, SIGNALABLE_TYPES, type Category } from "../lib/types";
 
@@ -143,4 +145,12 @@ test("légende : le modèle de confiance et la position disent ce que fait le co
   assert.match(position, /sans être enregistrée/);
   assert.match(LEGENDE.zone.rayon, /centré sur ta position/);
   assert.match(LEGENDE.zone.rayon, /Ma zone/);
+});
+
+test("astuce de la carte : jamais en même temps qu'un bandeau (revue du 09/12/2026)", () => {
+  assert.equal(astuceCartePermise(true), false);
+  assert.equal(astuceCartePermise(false), true);
+  // Le bandeau affiché vient de lib/bandeaux.ts : une annonce suffit à faire attendre la bulle.
+  assert.equal(astuceCartePermise(bandeauAffiche({ ...AUCUN_BANDEAU, "annonce-info": true }) !== null), false);
+  assert.equal(astuceCartePermise(bandeauAffiche(AUCUN_BANDEAU) !== null), true);
 });

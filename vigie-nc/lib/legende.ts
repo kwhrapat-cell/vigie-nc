@@ -174,6 +174,15 @@ export function astuceCarteAMontrer(
   return astuceCarte !== "vue" && accueil === "1" && astuceSignaler !== "a-montrer";
 }
 
+/**
+ * La bulle attend que l'accueil soit dégagé : pas de bandeau au-dessus de la
+ * carte (annonce, travaux…). Sinon bandeau + bulle + panneau cachaient
+ * presque toute la carte à la première ouverture (revue du 09/12/2026).
+ */
+export function astuceCartePermise(bandeauVisible: boolean): boolean {
+  return !bandeauVisible;
+}
+
 export function lireAstuceCarte(): boolean {
   try {
     const s = window.localStorage;
