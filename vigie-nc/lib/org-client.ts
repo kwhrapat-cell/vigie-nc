@@ -344,3 +344,67 @@ export async function modifierOrganisation(orgId: string, nom: string, categorie
   if (error) throw error;
   if (!data || data.length === 0) throw new Error("acces_refuse");
 }
+
+// ---------------------------------------------------------------------
+// Publier sur la carte PUBLIQUE (étape 3a, migration 11).
+// ---------------------------------------------------------------------
+
+export interface Publication {
+  id: string;
+  type: Exclude<ReportType, "sos">;
+  lieu: string | null;
+  description: string | null;
+  lat: number;
+  lng: number;
+  created_at: string;
+  expires_at: string;
+  fin_annoncee: string | null;
+  confirmations: number;
+  actif: boolean;
+  publie_le: string;
+  par: string | null;
+}
+
+export interface NouvellePublication {
+  type: Exclude<ReportType, "sos">;
+  lat: number;
+  lng: number;
+  lieu: string;
+  description: string;
+  dureeH: number;
+  fin: string | null;
+  prevenir: boolean;
+}
+
+/** Met un point « Vérifié » sur la carte publique ; « verifie_existant » : un signalement tout proche est devenu vérifié. */
+export async function publierOfficiel(
+  orgId: string,
+  p: NouvellePublication,
+): Promise<{ id: string; resultat: "cree" | "verifie_existant" }> {
+  const { data, error } = await requis().rpc("org_publier_officiel", {
+    p_org: orgId,
+    p_type: p.type,
+    p_lat: p.lat,
+    p_lng: p.lng,
+    p_lieu: p.lieu.trim(),
+    p_description: p.description.trim() || null,
+    p_duree_h: p.dureeH,
+    p_fin: p.fin,
+    p_prevenir: p.prevenir,
+  });
+  if (error) throw error;
+  return data as { id: string; resultat: "cree" | "verifie_existant" };
+}
+
+/** Points publiés par l'espace : en cours, ou finis depuis moins de 24 h. */
+export async function publicationsOrg(orgId: string): Promise<Publication[]> {
+  const { data, error } = await requis().rpc("org_publications_liste", { p_org: orgId });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as Publication[];
+}
+
+/** Retire de la carte publique un point publié par l'espace. */
+export async function terminerPublication(orgId: string, reportId: string): Promise<void> {
+  const { error } = await requis().rpc("org_terminer_publication", { p_org: orgId, p_report_id: reportId });
+  if (error) throw error;
+}

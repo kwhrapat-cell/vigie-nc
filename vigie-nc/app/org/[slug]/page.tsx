@@ -40,9 +40,10 @@ import { REPORT_TYPE_LABELS, type Report } from "@/lib/types";
 import { OrgCarte, OrgEntete } from "../OrgEntete";
 import { FormulaireSignalement } from "./FormulaireSignalement";
 import { OngletMembres } from "./OngletMembres";
+import { OngletPublic } from "./OngletPublic";
 import { OngletReglages } from "./OngletReglages";
 
-type Onglet = "carte" | "prives" | "membres" | "reglages";
+type Onglet = "carte" | "prives" | "public" | "membres" | "reglages";
 
 const COULEUR_STATUT: Record<StatutSignalement, string> = {
   ouvert: "border-danger/50 text-danger",
@@ -53,7 +54,7 @@ const COULEUR_STATUT: Record<StatutSignalement, string> = {
 /**
  * Tableau de bord d'une organisation (étape 2b) : carte des trois sources
  * (citoyens, officiels « Vérifié », privés) et signalements privés.
- * Onglets Membres et Réglages : étape 2c. La base ne montre l'organisation qu'à
+ * Onglets Membres et Réglages : étape 2c. Onglet Public : étape 3a. La base ne montre l'organisation qu'à
  * ses membres, et décide de chaque écriture (l'écran ne fait que masquer).
  */
 export default function EspaceOrganisationPage() {
@@ -121,14 +122,21 @@ export default function EspaceOrganisationPage() {
     }
   }, [orgId, aTerritoire]);
 
+  // Points publics de toute la Calédonie (même lecture que la carte publique).
+  const chargerPublics = useCallback(() => {
+    fetchNearby(null, 0)
+      .then((r) => {
+        setPublics(r);
+        setErreurPublics(false);
+      })
+      .catch(() => setErreurPublics(true));
+  }, []);
+
   useEffect(() => {
     if (!orgId) return;
     chargerPrives(orgId);
-    // Points publics de toute la Calédonie (même lecture que la carte publique).
-    fetchNearby(null, 0)
-      .then((r) => setPublics(r))
-      .catch(() => setErreurPublics(true));
-  }, [orgId, chargerPrives]);
+    chargerPublics();
+  }, [orgId, chargerPrives, chargerPublics]);
 
   const points = useMemo<PointCarte[]>(() => {
     const p: PointCarte[] = publics.map((r) => ({
@@ -237,11 +245,12 @@ export default function EspaceOrganisationPage() {
           </p>
         )}
 
-        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-4 gap-1.5">
+        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-5 gap-1">
           {(
             [
               ["carte", "Carte"],
               ["prives", `Privés${prives ? ` (${nbPrivesOuverts})` : ""}`],
+              ["public", "Public"],
               ["membres", "Membres"],
               ["reglages", "Réglages"],
             ] as [Onglet, string][]
@@ -460,6 +469,7 @@ export default function EspaceOrganisationPage() {
           </section>
         )}
 
+        {onglet === "public" && <OngletPublic org={org} territoire={territoire} onCarteChange={chargerPublics} />}
         {onglet === "membres" && <OngletMembres org={org} onMonRoleChange={() => setVersion((v) => v + 1)} />}
         {onglet === "reglages" && <OngletReglages org={org} territoire={territoire} onModifie={() => setVersion((v) => v + 1)} />}
       </div>

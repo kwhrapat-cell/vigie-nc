@@ -117,6 +117,16 @@ const MESSAGES: Record<string, string> = {
   territoire_inconnu: "Choisissez la commune (ou la province) de l'espace.",
   territoire_inattendu: "Seuls les espaces de commune ou de province ont un territoire.",
   territoire_fixe: "Un espace rattaché à une commune ou une province garde sa catégorie.",
+  territoire_requis: "Seuls les espaces de commune ou de province publient sur la carte publique.",
+  hors_territoire: "Le point doit être dans votre territoire (commune ou province).",
+  trop_de_publications: "Limite atteinte : 50 publications par 24 heures. Réessayez plus tard.",
+  lieu_manquant: "Indiquez le lieu (au moins 2 caractères).",
+  description_trop_longue: "Description : 200 caractères au plus.",
+  chantier_date_invalide: "Date de fin du chantier invalide (au plus 6 mois).",
+  chantier_type_invalide: "Une date de fin ne s'utilise que pour des travaux.",
+  duree_invalide: "Durée invalide.",
+  publication_introuvable: "Ce point n'a pas été publié par votre espace.",
+  position_hors_nc: "Le point doit être en Nouvelle-Calédonie.",
 };
 
 /**
@@ -144,6 +154,16 @@ export function codeErreurOrg(err: unknown): string {
     "territoire_pris",
     "territoire_inconnu",
     "territoire_inattendu",
+    "territoire_requis",
+    "hors_territoire",
+    "trop_de_publications",
+    "lieu_manquant",
+    "description_trop_longue",
+    "chantier_date_invalide",
+    "chantier_type_invalide",
+    "duree_invalide",
+    "publication_introuvable",
+    "position_hors_nc",
   ]) {
     if (message.includes(c)) return c;
   }
@@ -310,3 +330,72 @@ export const MESSAGES_MEMBRES: Record<string, string> = {
   role_interdit: "Ce rôle ne peut pas être donné par une invitation.",
   trop_d_invitations: "Trop d'invitations en attente (50 au plus). Retirez-en avant d'en envoyer d'autres.",
 };
+
+// ---------------------------------------------------------------------
+// Publier sur la carte PUBLIQUE (étape 3a, migration 11) : point
+// « Vérifié » au nom de l'espace, dans son territoire. Mêmes règles que
+// org_publier_officiel (la base décide ; l'écran ne fait que guider).
+// ---------------------------------------------------------------------
+
+/** Propriétaires, admins et opérateurs d'un espace actif rattaché à un territoire. */
+export function peutPublier(role: OrgRole, statut: OrgStatut, aTerritoire: boolean): boolean {
+  return aTerritoire && statut === "actif" && role !== "viewer";
+}
+
+/** Dangers : les habitants dont la zone d'alerte touche le point sont prévenus. */
+export const TYPES_ALERTE = ["accident", "route_coupee", "inondation", "feu", "danger", "meteo"] as const;
+
+export function typeAlerte(type: string | null): boolean {
+  return (TYPES_ALERTE as readonly string[]).includes(type ?? "");
+}
+
+export const DUREES_PUBLICATION: { heures: number; label: string }[] = [
+  { heures: 2, label: "2 h" },
+  { heures: 6, label: "6 h" },
+  { heures: 24, label: "24 h" },
+  { heures: 72, label: "3 jours" },
+  { heures: 168, label: "7 jours" },
+];
+
+export const PUB_LIEU_MAX = 80;
+export const PUB_DESCRIPTION_MAX = 200;
+/** Chantier : date de fin au plus 183 jours après aujourd'hui (vigie_chantier_jours_max). */
+export const CHANTIER_JOURS_MAX = 183;
+
+/** Date du jour à Nouméa (AAAA-MM-JJ), comme vigie_jour_local de la base. */
+export function jourNoumea(maintenant = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Noumea" }).format(maintenant);
+}
+
+/** AAAA-MM-JJ + n jours. */
+export function ajouterJours(jour: string, n: number): string {
+  const d = new Date(`${jour}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface BrouillonPublication {
+  type: string | null;
+  position: { lat: number; lng: number } | null;
+  dansTerritoire: boolean;
+  lieu: string;
+  description: string;
+  fin: string | null;
+}
+
+/** Ce qui manque avant de publier (null : prêt). */
+export function manquePublication(b: BrouillonPublication, aujourdhui = jourNoumea()): string | null {
+  if (!b.type) return "Choisissez le type.";
+  if (b.type === "sos") return "Le type SOS ne se publie pas.";
+  if (!b.position) return "Placez le point sur la carte.";
+  if (!b.dansTerritoire) return MESSAGES.hors_territoire;
+  const lieu = b.lieu.trim();
+  if (lieu.length < 2) return MESSAGES.lieu_manquant;
+  if (lieu.length > PUB_LIEU_MAX) return `Lieu : ${PUB_LIEU_MAX} caractères au plus.`;
+  if (b.description.trim().length > PUB_DESCRIPTION_MAX) return MESSAGES.description_trop_longue;
+  if (b.fin) {
+    if (b.type !== "travaux") return MESSAGES.chantier_type_invalide;
+    if (b.fin < aujourdhui || b.fin > ajouterJours(aujourdhui, CHANTIER_JOURS_MAX)) return MESSAGES.chantier_date_invalide;
+  }
+  return null;
+}
