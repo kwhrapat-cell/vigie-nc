@@ -16,7 +16,7 @@ import { InvitationTrajet, TrajetResume } from "./TrajetResume";
 import { AidePosition } from "./AidePosition";
 import { AstuceCarte, BoutonLegende, LegendeCarte } from "./LegendeCarte";
 import { PIN_ZONE_SVG } from "./LiveMap";
-import { AUCUN_BANDEAU, Bandeau, masquePar, Presences } from "@/lib/bandeaux";
+import { AUCUN_BANDEAU, Bandeau, bandeauAffiche, masquePar, Presences } from "@/lib/bandeaux";
 import { avatarSvg } from "@/lib/avatar";
 import { useNiveau } from "@/lib/useNiveau";
 import { DemandeConfirmation } from "./DemandeConfirmation";
@@ -46,7 +46,7 @@ import {
 import { fetchReport } from "@/lib/reports-api";
 import { useWatchPosition } from "@/lib/useWatchPosition";
 import { useLiveReports } from "@/lib/useLiveReports";
-import { ecrireAstuceCarteVue, heureCourte, lireAstuceCarte } from "@/lib/legende";
+import { astuceCartePermise, ecrireAstuceCarteVue, heureCourte, lireAstuceCarte } from "@/lib/legende";
 import { ASTUCE_SIGNALER_EVENT } from "@/lib/tuto";
 import type { Point } from "@/lib/trajet";
 import { Category, Report, REPORT_TYPE_CATEGORY } from "@/lib/types";
@@ -413,9 +413,17 @@ export function CarteLive() {
   }, [enConduite]);
 
   // Astuce « cercle + SOS » : pas en démonstration (mairie), ni pendant la
-  // conduite, le choix de la zone, l'aide de la position ou une fiche.
+  // conduite, le choix de la zone, l'aide de la position ou une fiche ; et
+  // seulement quand aucun bandeau n'est affiché au-dessus de la carte.
   const montrerAstuce =
-    astuce && !demo && !enConduite && !choixZone && !aideOuverte && !selectedId && !legendeOuverte;
+    astuce &&
+    astuceCartePermise(bandeauAffiche(presences) !== null) &&
+    !demo &&
+    !enConduite &&
+    !choixZone &&
+    !aideOuverte &&
+    !selectedId &&
+    !legendeOuverte;
 
   // Téléphone et tablette en portrait : en-tête et bandeaux, carte, puis
   // liste en dessous. Ordinateur et tablette en paysage (960 px et plus) :
