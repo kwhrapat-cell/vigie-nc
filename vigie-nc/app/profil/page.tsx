@@ -129,7 +129,7 @@ export default function ProfilPage() {
           <Link href="/contacts" className="flex-1 rounded-lg border border-line bg-panel-2 py-2.5 text-center text-[14.5px] font-medium">
             {contacts > 0 ? "Gérer mes contacts" : "Ajouter un contact"}
           </Link>
-          <Link href="/sos" className="rounded-lg bg-danger px-4 py-2.5 text-center text-[14.5px] font-semibold text-white">
+          <Link href="/sos" className="rounded-lg bg-danger-strong px-4 py-2.5 text-center text-[14.5px] font-semibold text-white">
             SOS
           </Link>
         </div>

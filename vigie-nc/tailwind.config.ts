@@ -27,6 +27,7 @@ const config: Config = {
         "rust-bright": "#E8622F",
         ochre: "#E8A33D",
         danger: "#E5484D",
+        "danger-strong": "#C8343A", // fond des boutons d'urgence (blanc dessus : 5,2 pour 1, lisible au soleil)
         warn: "#F0912E",
         info: "#3B82F6",
         ok: "#2BB673",

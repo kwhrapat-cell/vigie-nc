@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
 /**
  * Vigilance météo officielle de Météo-France Nouvelle-Calédonie.
  *
@@ -13,6 +17,22 @@ const WIDGET_URL = "https://meteo.nc/fr/widget-vigilance/vigilance";
 export const VIGILANCE_PAGE_URL = "https://meteo.nc/fr/vigilance";
 
 export function VigilanceMeteo({ className = "" }: { className?: string }) {
+  // Sans réseau, le navigateur afficherait sa page d'erreur (blanche) dans
+  // le cadre : on ne charge pas la vignette et on laisse le message.
+  const [enLigne, setEnLigne] = useState(true);
+  // La vignette est faite pour des pages blanches : fond blanc une fois chargée.
+  const [chargee, setChargee] = useState(false);
+  useEffect(() => {
+    const maj = () => setEnLigne(navigator.onLine);
+    maj();
+    window.addEventListener("online", maj);
+    window.addEventListener("offline", maj);
+    return () => {
+      window.removeEventListener("online", maj);
+      window.removeEventListener("offline", maj);
+    };
+  }, []);
+
   return (
     <section
       className={`rounded-xl border border-line bg-panel px-3 pb-3 ${className}`}
@@ -42,20 +62,28 @@ export function VigilanceMeteo({ className = "" }: { className?: string }) {
       </div>
 
       <div className="flex justify-center">
-        {/* Fond clair : la vignette est faite pour des pages blanches. */}
-        <div className="w-[302px] max-w-full h-[122px] overflow-hidden rounded-lg bg-white">
-          <iframe
-            src={WIDGET_URL}
-            title="Vigilance météo de Météo-France Nouvelle-Calédonie"
-            width={302}
-            height={122}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            // La vignette a besoin de ses scripts ; elle ne peut pas faire
-            // quitter l'appli (pas de navigation de la page principale).
-            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-            className="block w-full h-full border-0"
-          />
+        {/* Pas de fond blanc : si la vignette ne charge pas (pas de réseau),
+            on voit le message ci-dessous au lieu d'un rectangle blanc vide.
+            Le fond blanc n'arrive qu'une fois la vignette chargée. */}
+        <div className="relative w-[302px] max-w-full h-[122px] overflow-hidden rounded-lg bg-panel-2">
+          <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-[13px] text-mist-dim">
+            {enLigne ? "Chargement de la vigilance…" : "Pas de réseau : vigilance indisponible pour l'instant."}
+          </p>
+          {enLigne && (
+            <iframe
+              src={WIDGET_URL}
+              title="Vigilance météo de Météo-France Nouvelle-Calédonie"
+              width={302}
+              height={122}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              // La vignette a besoin de ses scripts ; elle ne peut pas faire
+              // quitter l'appli (pas de navigation de la page principale).
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              onLoad={() => setChargee(true)}
+              className={`relative block w-full h-full border-0 ${chargee ? "bg-white" : ""}`}
+            />
+          )}
         </div>
       </div>
     </section>

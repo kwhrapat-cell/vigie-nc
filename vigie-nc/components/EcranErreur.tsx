@@ -59,7 +59,7 @@ export function EcranErreur({
             <a
               key={u.numero}
               href={`tel:${u.numero}`}
-              className="min-h-[56px] rounded-xl bg-danger flex flex-col items-center justify-center text-white"
+              className="min-h-[56px] rounded-xl bg-danger-strong flex flex-col items-center justify-center text-white"
             >
               <span className="font-display font-bold text-[20px] leading-none">{u.numero}</span>
               <span className="text-[12px] mt-0.5">{u.nom}</span>
