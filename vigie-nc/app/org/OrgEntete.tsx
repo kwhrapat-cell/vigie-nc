@@ -9,7 +9,7 @@ export function OrgEntete({ droite }: { droite?: React.ReactNode }) {
     <header className="flex items-center gap-3 px-4 pt-4 pb-3">
       <Link href="/org" aria-label="Mes organisations" className="flex items-center gap-3 min-h-[44px]">
         <Logo />
-        <span className="rounded-md bg-lagoon px-2 py-0.5 text-[12px] font-bold tracking-[0.08em] text-void">ORG</span>
+        <span className="rounded-md bg-lagoon px-2 py-0.5 text-[12px] font-bold tracking-[0.08em] text-void">PRO</span>
       </Link>
       <div className="ml-auto">{droite}</div>
     </header>

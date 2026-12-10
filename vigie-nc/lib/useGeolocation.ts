@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { DEMO_POSITION, demoActive } from "./demo";
+import { demoActive, demoPosition } from "./demo";
 
 export interface GeoPosition {
   lat: number;
@@ -20,7 +20,8 @@ export function useGeolocation() {
   const locate = useCallback((): Promise<GeoPosition> => {
     // Démonstration Mont-Dore : position simulée à Boulari, vrai GPS non lu.
     if (demoActive()) {
-      const p: GeoPosition = { lat: DEMO_POSITION.lat, lng: DEMO_POSITION.lng, accuracy: DEMO_POSITION.accuracy };
+      const d = demoPosition();
+      const p: GeoPosition = { lat: d.lat, lng: d.lng, accuracy: d.accuracy };
       setPosition(p);
       setStatus("success");
       setError(null);

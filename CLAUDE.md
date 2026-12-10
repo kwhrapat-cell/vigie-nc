@@ -18,7 +18,10 @@ mairies de Païta, du Mont-Dore et de Yaté.
 - **Pas de signalement d'incivilités ni de véhicules volés.** Uniquement des
   infos d'infrastructure vérifiables (routes, météo).
 - **Anonyme** : pas de compte, jamais de nom d'auteur affiché.
-- **Thème sombre** des maquettes (lagon / terre rouge).
+- **Thème sombre** des maquettes (lagon / terre rouge) pour l'appli publique.
+  **Espace Pro des organisations (/org) en thème CLAIR** (décision de
+  Patrice du 10/12/2026 : maquettes « B · Administration claire » et « C ·
+  Point de situation »), sur ordinateur comme sur téléphone.
 - Zone par défaut en kilomètres (1, 3 ou 5 km), pas en centaines de mètres :
   le besoin vient de la route (« les prochains km sont-ils dégagés ? »).
 - Le SOS ne prévient pas les secours à la place de la personne et **ne
@@ -82,8 +85,11 @@ vigie-nc/
                     de la session anonyme)
                   + pages légales (/conditions, /confidentialite, /mentions-legales)
                   + /affiche (l'affiche à envoyer par lien ; images dans public/affiche/)
-                  + /demo (démonstration Mont-Dore pour les mairies, lib/demo.ts ; rien
-                    n'y mène depuis l'appli, noindex)
+                  + /demo (démonstrations, rien n'y mène depuis l'appli, noindex :
+                    Mont-Dore = appli des habitants, lib/demo.ts ; et, décision de
+                    Patrice du 10/12/2026, deux démos de l'ESPACE PRO : mairie de
+                    Païta (/org/paita) et SMTI · réseau Raï (/org/smti-rai), voir
+                    lib/demo-pro.ts et lib/org-demo.ts)
                   + /moderation (écran des modérateurs, code personnel ; lien discret en bas du Profil ;
                     onglet « Travaux » : date de fin des chantiers (moderation_chantier) ;
                     onglet « Historique » : tout ce qui a été publié (300 au plus), bouton
@@ -228,6 +234,13 @@ vigie-nc/
                   BandeauDemo (bandeau « Démonstration · données fictives » +
                   « Quitter » en haut de tous les écrans pendant la démo ;
                   classe mode-demo sur <html>, --demo-h retiré de la carte),
+                  BandeauApercu (décision de Patrice du 10/12/2026, après un
+                  signalement de test parti sur la vraie carte depuis un
+                  aperçu) : bandeau ROUGE « Aperçu de test · ce que tu publies
+                  ici est RÉEL » + lien « Démos », sur les APERÇUS Vercel
+                  seulement (VERCEL_ENV = preview, app/layout.tsx) et hors
+                  démo ; jamais sur vigie-nc.com ; même hauteur que le bandeau
+                  de démo (classe mode-apercu, --demo-h),
                   DemoLanceur (boutons de /demo),
                   ModStatsPanel (onglet Chiffres de /moderation ; résumé à copier dans
                   lib/chiffres-resume.ts : période réelle si le comptage a moins de 30 jours,
@@ -317,6 +330,28 @@ vigie-nc/
                      réglages : garde demoActive()), pas de vigilance Météo-France
                      ni de trajet personnel. useDemo() pour l'affichage (faux au
                      premier rendu, comme le serveur). Testé par tests/demo.test.ts
+    demo-pro.ts      démos de l'espace Pro (10/12/2026) : scénario FICTIF de fortes
+                     pluies sur le sud-ouest (SCENARIO_SUD_OUEST : Païta sur RT1,
+                     RM4, VE2, puis la RT1 jusqu'à Moindou), espaces ORG_DEMO_PAITA
+                     (commune 98821, agents, signalements internes, annonce) et
+                     ORG_DEMO_SMTI (transporteur, chauffeurs et leurs remontées),
+                     LIGNES_RAI_DEMO (tracés RT1 Nouméa → Bourail 164 km et →
+                     aéroport de La Tontouta, lus dans la carte de l'appli),
+                     adresses @exemple.nc, source « Ville de Païta (exemple) ».
+                     Testé par tests/lignes.test.ts
+    org-demo.ts      lib/org-client.ts pendant une démo Pro (`demoPro()`) : chaque
+                     fonction répond depuis la mémoire (rien lu ni écrit dans la
+                     base ; ERREUR_DEMO pour connexion, création, quitter) ; les
+                     points publiés vont dans demo-store (« Vérifié · … (exemple) »,
+                     fusion avec un signalement proche) et les annonces aussi : on
+                     les voit aussitôt avec « Voir côté habitants » (même onglet).
+                     Lignes et messages aux voyageurs : démo SMTI SEULEMENT
+                     (lignesDemo, envoyerMessageVoyageurs), PRÉVU POUR LE PILOTE,
+                     affiché comme tel (onglet « Lignes », OngletLignes)
+    lignes.ts        lignes d'un transporteur, logique pure : points dans le couloir
+                     de 300 m dans l'ordre de la route (km), état (« Rien de
+                     signalé », « 2 dangers · 1 à surveiller »), message proposé
+                     aux voyageurs (200 caractères ; jamais route libre)
     useLiveReports.ts carte en direct (temps réel vigie_signal) + dernière
                      carte gardée pour l'affichage sans réseau (réseau perdu en
                      cours de route : « Pas de réseau : la carte date de… »)
@@ -538,6 +573,22 @@ vigie-nc/
                      /org/<slug> (mêmes règles que la base, proposée depuis le nom),
                      nom, rôles et catégories en français, code reçu par e-mail,
                      retour après connexion (jamais hors de /org), erreurs lisibles
+    org-tableau.ts   espace /org, logique pure (tests/org-tableau.test.ts) du
+                     Tableau de bord et du Point de situation : tri par gravité
+                     (dangers, météo, perturbations ; vérifiés d'abord), « à
+                     vérifier » (non vérifiés, plus graves puis plus anciens),
+                     comptes, attente la plus longue, statut (« Vérifié · source »
+                     ou niveau de fiabilité), heures et dates de Nouméa,
+                     « Depuis 7 h 42 / hier / le 2 décembre », titre « Situation
+                     ce matin à Païta », résumé (« Rien de signalé… » ; jamais
+                     route libre, calme ni confirmé : testé), journal du jour
+                     (sans nom de membre)
+    theme-couleurs.ts couleurs des jetons Tailwind en DEUX thèmes : SOMBRE
+                     (appli) et CLAIR (espace /org) ; tailwind.config.ts lit des
+                     variables CSS (`rgb(var(--c-panel) / <alpha-value>)`),
+                     valeurs écrites dans globals.css (`:root` et `.theme-clair`) ;
+                     tests/theme-couleurs.test.ts vérifie qu'elles sont
+                     identiques et lisibles (4,5 pour 1)
     org-client.ts    connexion de l'espace /org : client Supabase À PART (clé du
                      navigateur « vigie-nc-org ») pour ne JAMAIS remplacer ni effacer
                      la session anonyme du citoyen ; code à 6 chiffres par e-mail
@@ -1017,6 +1068,30 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   Supabase nécessaires : e-mails envoyés par Brevo (Authentication >
   Emails > SMTP), modèle « Magic Link » contenant `{{ .Token }}` (le code),
   inscriptions par e-mail autorisées.
+  ÉCRANS DE L'ESPACE (décision de Patrice du 10/12/2026, maquettes « B »
+  et « C ») : thème CLAIR (AppShell pose `theme-clair` et `app-shell--org`
+  sur /org ; les cartes passent d'elles-mêmes au fond « Vigie clair »,
+  poserFond de lib/fond-carte.ts) ; dès 960 px, menu à gauche (MenuLateral
+  de app/org/[slug]/MenuOrg.tsx, badge « PRO ») et en-tête (titre de
+  l'onglet, « Mis à jour à », « + Publier un point ») ; sous 960 px, onglets
+  sur deux rangées (OngletsTelephone). Onglet ouvert dans l'adresse
+  (`#situation`…). Onglets : TABLEAU DE BORD (par défaut, OngletTableau :
+  annonce en cours, chiffres réels — en cours dans le territoire dont
+  dangers, à vérifier + attente la plus longue, publiés par l'espace,
+  téléphones abonnés (`abonnes` de org_annonces_liste) ; sans territoire :
+  privés ouverts —, carte, liste « À vérifier » avec « Vérifier et
+  publier » = formulaire de publication PRÉ-REMPLI (type, position, lieu ;
+  même type au même endroit → la base le marque « Vérifié »), tableau des
+  publiés), POINT DE SITUATION (OngletSituation : titre « Situation ce
+  matin à Païta », résumé, chiffres, points numérotés du plus grave au
+  moins grave avec la même numérotation sur la carte (`numeros` de
+  CarteOrganisation), « Ce que <espace> a fait aujourd'hui », bouton
+  « Imprimer ou enregistrer en PDF » = window.print(), feuille A4 dans
+  globals.css, menus en `print:hidden` ; points publics seulement, jamais
+  les privés), Carte, Signalements privés, Publier (ancien « Public »),
+  Membres, Réglages. Rechargement des points publics, publications et
+  annonces chaque minute, seulement écran affiché. Pas de délai moyen de
+  vérification : la base ne le mesure pas encore.
   TABLEAU DE BORD `/org/<slug>` (étape 2b) : onglet Carte (composant
   `CarteOrganisation` : citoyens = rond, officiels « Vérifié » = rond
   cerclé d'or, privés = losange cerclé de blanc ; chaque source

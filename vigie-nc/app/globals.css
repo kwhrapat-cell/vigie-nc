@@ -17,12 +17,68 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ---------- Couleurs des jetons (lib/theme-couleurs.ts) ----------
+   Triplets « r g b » lus par tailwind.config.ts (`bg-panel`, `text-mist/80`…).
+   Sombre partout ; clair dans l'espace Pro des organisations (classe
+   .theme-clair posée par app/org/layout.tsx, décision de Patrice du
+   10/12/2026). Valeurs identiques à lib/theme-couleurs.ts : vérifié par
+   tests/theme-couleurs.test.ts. */
+:root {
+  --c-void: 8 19 23;
+  --c-panel: 14 28 33;
+  --c-panel-2: 19 40 48;
+  --c-line: 30 54 61;
+  --c-lagoon: 34 184 176;
+  --c-lagoon-dim: 127 201 196;
+  --c-primary: 22 127 120;
+  --c-primary-strong: 19 107 101;
+  --c-rust: 193 68 14;
+  --c-rust-bright: 232 98 47;
+  --c-ochre: 232 163 61;
+  --c-danger: 229 72 77;
+  --c-danger-strong: 200 52 58;
+  --c-warn: 240 145 46;
+  --c-info: 59 130 246;
+  --c-ok: 43 182 115;
+  --c-mist: 234 246 244;
+  --c-mist-dim: 147 176 173;
+}
+.theme-clair {
+  --c-void: 243 246 245;
+  --c-panel: 255 255 255;
+  --c-panel-2: 245 248 247;
+  --c-line: 211 222 220;
+  --c-lagoon: 15 107 101;
+  --c-lagoon-dim: 46 122 116;
+  --c-primary: 22 127 120;
+  --c-primary-strong: 19 107 101;
+  --c-rust: 178 61 12;
+  --c-rust-bright: 196 80 31;
+  --c-ochre: 138 93 10;
+  --c-danger: 196 50 58;
+  --c-danger-strong: 176 42 49;
+  --c-warn: 163 83 11;
+  --c-info: 37 99 201;
+  --c-ok: 29 122 76;
+  --c-mist: 18 32 31;
+  --c-mist-dim: 78 102 99;
+  color-scheme: light;
+  background: rgb(var(--c-void));
+  color: rgb(var(--c-mist));
+}
+/* Le fond de la page suit (bas de page, rebond du défilement sur iPhone). */
+body:has(.theme-clair) {
+  background: #f3f6f5;
+  color: #12201f;
+}
+
 /* Démonstration Mont-Dore (components/BandeauDemo) : hauteur du bandeau
    du haut, retirée de la carte de l'accueil pour qu'elle tienne à l'écran. */
 :root {
   --demo-h: 0px;
 }
-html.mode-demo {
+html.mode-demo,
+html.mode-apercu {
   --demo-h: 30px;
 }
 
@@ -65,6 +121,14 @@ html.mode-demo {
 @media (min-width: 960px) {
   .app-shell--pro {
     max-width: 72rem;
+  }
+}
+/* Espace Pro des organisations (/org) : toute la largeur sur ordinateur,
+   menu à gauche et tableau de bord (maquette « B », décision de Patrice du
+   10/12/2026). Téléphone et tablette : la colonne habituelle. */
+@media (min-width: 960px) {
+  .app-shell--org {
+    max-width: none;
   }
 }
 /* Publier un point officiel : une colonne sur téléphone (la carte juste sous
@@ -303,6 +367,44 @@ html .leaflet-container .leaflet-bar a.leaflet-disabled {
   background: rgba(8, 19, 23, 0.92);
   color: #93b0ad;
   opacity: 0.5;
+}
+/* Espace Pro (thème clair) : attribution et boutons + / − en clair. */
+html .theme-clair .leaflet-container .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.85);
+  color: #4e6663;
+}
+html .theme-clair .leaflet-container .leaflet-control-attribution a {
+  color: #4e6663;
+}
+html .theme-clair .leaflet-container .leaflet-bar {
+  border-color: #d3dedc;
+  box-shadow: 0 4px 12px -6px rgba(16, 40, 38, 0.35);
+}
+html .theme-clair .leaflet-container .leaflet-bar a {
+  background: rgba(255, 255, 255, 0.96);
+  color: #12201f;
+  border-bottom-color: #d3dedc;
+}
+html .theme-clair .leaflet-container .leaflet-bar a:hover {
+  background: #f5f8f7;
+  color: #0f6b65;
+}
+html .theme-clair .leaflet-container .leaflet-bar a.leaflet-disabled {
+  background: rgba(255, 255, 255, 0.96);
+  color: #4e6663;
+}
+
+/* Point de situation imprimé ou enregistré en PDF (« PDF pour le maire ») :
+   A4, fond blanc ; menu, onglets et boutons ont la classe print:hidden. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body:has(.theme-clair),
+  .theme-clair {
+    background: #fff;
+  }
 }
 
 /* Anneau de progression du SOS (appui long) */

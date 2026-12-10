@@ -100,6 +100,7 @@ export function suiteSure(suite: string | null | undefined): string {
 }
 
 const MESSAGES: Record<string, string> = {
+  demo_lecture_seule: "Pas possible pendant la démonstration : rien n'est enregistré.",
   acces_refuse: "Votre rôle ne permet pas cette action.",
   compte_requis: "Connectez-vous avec votre adresse e-mail.",
   creation_reservee:
@@ -181,6 +182,7 @@ export function codeErreurOrg(err: unknown): string {
     "duree_invalide",
     "publication_introuvable",
     "position_hors_nc",
+    "demo_lecture_seule",
   ]) {
     if (message.includes(c)) return c;
   }

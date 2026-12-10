@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { lancerDemo, quitterDemo } from "@/lib/demo";
-import { useDemo } from "@/lib/useDemo";
+import { useEffect, useState } from "react";
+import { DEMO_DEPART, demoScenario, lancerDemo, quitterDemo, type DemoId } from "@/lib/demo";
 
-/** Boutons de la page /demo : lancer, reprendre ou quitter la démonstration. */
-export function DemoLanceur() {
-  const demo = useDemo();
+/**
+ * Boutons de la page /demo : lancer une démonstration (Mont-Dore, espace
+ * Pro de Païta, espace Pro du SMTI), y retourner ou la quitter.
+ */
+export function DemoLanceur({ id, libelle }: { id: DemoId; libelle: string }) {
+  // Démo en cours dans l'onglet : lue après le premier rendu (comme le serveur).
+  const [enCours, setEnCours] = useState<DemoId | null>(null);
   const [erreur, setErreur] = useState(false);
+  useEffect(() => setEnCours(demoScenario()), []);
 
-  if (demo) {
+  if (enCours === id) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <Link
-          href="/"
+          href={DEMO_DEPART[id]}
           className="min-h-[52px] rounded-2xl bg-primary text-white font-display font-semibold text-[16px] flex items-center justify-center"
         >
           Retourner à la démo
@@ -31,14 +35,17 @@ export function DemoLanceur() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <button
         type="button"
-        onClick={() => setErreur(!lancerDemo())}
+        onClick={() => setErreur(!lancerDemo(id))}
         className="min-h-[52px] rounded-2xl bg-primary text-white font-display font-semibold text-[16px]"
       >
-        Lancer la démo
+        {libelle}
       </button>
+      {enCours && (
+        <p className="text-[13px] text-mist-dim">Une autre démonstration est en cours dans cet onglet : elle sera remplacée.</p>
+      )}
       {erreur && (
         <p className="text-[14px] text-danger">
           Ce navigateur bloque le stockage de l&apos;onglet (navigation privée ?). Ouvre la démo dans un onglet normal.

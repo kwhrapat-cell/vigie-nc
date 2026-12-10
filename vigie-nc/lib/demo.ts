@@ -1,7 +1,9 @@
 // Démonstration Mont-Dore (lien vigie-nc.com/demo, décision de Patrice du
 // 05/11/2026) : un scénario FICTIF d'une matinée de fortes pluies au
 // Mont-Dore, pour présenter Vigie NC à la mairie sans attendre une vraie
-// grosse pluie.
+// grosse pluie. Depuis le 10/12/2026, deux démonstrations de l'espace Pro
+// aussi (mairie de Païta, SMTI · réseau Raï) : scénarios dans
+// lib/demo-pro.ts, données de l'espace dans lib/org-demo.ts.
 //
 // Garde-fous (la règle « jamais de faux signalements montrés au public »
 // tient toujours) :
@@ -23,37 +25,62 @@ import type { RelaySource, ReportType, RiskLevel } from "./types";
 
 export const DEMO_CLE = "vigie-nc:demo";
 export const DEMO_MONT_DORE = "mont-dore";
+/** Démonstrations de l'espace Pro (décision de Patrice du 10/12/2026), lib/demo-pro.ts. */
+export const DEMO_PAITA = "paita";
+export const DEMO_SMTI = "smti";
+export type DemoId = typeof DEMO_MONT_DORE | typeof DEMO_PAITA | typeof DEMO_SMTI;
+const DEMOS: DemoId[] = [DEMO_MONT_DORE, DEMO_PAITA, DEMO_SMTI];
 
-/** La démo est-elle lancée dans cet onglet ? (toujours non côté serveur) */
-export function demoActive(): boolean {
-  if (typeof window === "undefined") return false;
+/** Où chaque démonstration s'ouvre. */
+export const DEMO_DEPART: Record<DemoId, string> = {
+  [DEMO_MONT_DORE]: "/",
+  [DEMO_PAITA]: "/org/paita#tableau",
+  [DEMO_SMTI]: "/org/smti-rai#lignes",
+};
+
+/** La démonstration lancée dans cet onglet (null : aucune ; toujours null côté serveur). */
+export function demoScenario(): DemoId | null {
+  if (typeof window === "undefined") return null;
   try {
-    return window.sessionStorage.getItem(DEMO_CLE) === DEMO_MONT_DORE;
+    const v = window.sessionStorage.getItem(DEMO_CLE);
+    return DEMOS.includes(v as DemoId) ? (v as DemoId) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** Lance la démo dans cet onglet (rechargement complet). Faux si impossible. */
-export function lancerDemo(): boolean {
+/** Une démonstration est-elle lancée dans cet onglet ? (toujours non côté serveur) */
+export function demoActive(): boolean {
+  return demoScenario() !== null;
+}
+
+/** Démonstration de l'espace Pro (Païta ou SMTI) ? */
+export function demoPro(): boolean {
+  const d = demoScenario();
+  return d === DEMO_PAITA || d === DEMO_SMTI;
+}
+
+/** Lance une démonstration dans cet onglet (rechargement complet). Faux si impossible. */
+export function lancerDemo(id: DemoId = DEMO_MONT_DORE): boolean {
   try {
-    window.sessionStorage.setItem(DEMO_CLE, DEMO_MONT_DORE);
+    window.sessionStorage.setItem(DEMO_CLE, id);
   } catch {
     return false;
   }
-  if (!demoActive()) return false;
-  window.location.replace("/");
+  if (demoScenario() !== id) return false;
+  window.location.replace(DEMO_DEPART[id]);
   return true;
 }
 
-/** Quitte la démo : retour à la vraie carte (rechargement complet). */
+/** Quitte la démo : retour à la vraie carte, ou à /demo après une démo Pro (rechargement complet). */
 export function quitterDemo(): void {
+  const pro = demoPro();
   try {
     window.sessionStorage.removeItem(DEMO_CLE);
   } catch {
     // rien à effacer
   }
-  window.location.replace("/");
+  window.location.replace(pro ? "/demo" : "/");
 }
 
 /** Nom affiché pour la source officielle du scénario (jamais sans « exemple »). */
@@ -70,6 +97,31 @@ export const DEMO_EMPRISE: [[number, number], [number, number]] = [
   [-22.288, 166.494],
   [-22.212, 166.652],
 ];
+
+/**
+ * Démos de l'espace Pro : position simulée au bourg de Païta (sur la RT1),
+ * cadre sur la commune (Païta) ou sur les lignes Nouméa → Bourail (SMTI).
+ */
+export const DEMO_PRO_POSITION = { lat: -22.1309, lng: 166.3712, accuracy: 15, speed: null };
+export const DEMO_EMPRISE_PAITA: [[number, number], [number, number]] = [
+  [-22.215, 166.17],
+  [-21.985, 166.48],
+];
+export const DEMO_EMPRISE_SMTI: [[number, number], [number, number]] = [
+  [-22.27, 165.45],
+  [-21.54, 166.5],
+];
+
+/** Position simulée de la démonstration lancée. */
+export function demoPosition(): typeof DEMO_POSITION {
+  return demoPro() ? DEMO_PRO_POSITION : DEMO_POSITION;
+}
+
+/** Cadre de la carte de la démonstration lancée. */
+export function demoEmprise(): [[number, number], [number, number]] {
+  const d = demoScenario();
+  return d === DEMO_PAITA ? DEMO_EMPRISE_PAITA : d === DEMO_SMTI ? DEMO_EMPRISE_SMTI : DEMO_EMPRISE;
+}
 
 export interface DemoSignalement {
   type: Exclude<ReportType, "sos">;

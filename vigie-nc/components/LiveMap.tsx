@@ -6,7 +6,7 @@ import { AVATAR_HAUTEUR, AVATAR_LARGEUR, AVATAR_POINT } from "@/lib/avatar";
 import { clusterByDistance } from "@/lib/cluster";
 import { couleurSur } from "@/lib/contraste";
 import { distanceM, LatLng } from "@/lib/geo";
-import { DEMO_EMPRISE, demoActive } from "@/lib/demo";
+import { demoActive, demoEmprise } from "@/lib/demo";
 import { signalerErreur } from "@/lib/erreurs";
 import { estAncien } from "@/lib/fraicheur";
 import { REPERE_RECENT_MIN } from "@/lib/legende";
@@ -37,7 +37,7 @@ const CATEGORY_PRIORITY: Category[] = ["danger", "meteo", "perturbation"];
 // Vue d'ensemble : toute la Calédonie, ou le Mont-Dore pendant la
 // démonstration (lib/demo.ts).
 function empriseCarte() {
-  return demoActive() ? DEMO_EMPRISE : NC_BOUNDS;
+  return demoActive() ? demoEmprise() : NC_BOUNDS;
 }
 
 export type MapScope = "zone" | "nc";

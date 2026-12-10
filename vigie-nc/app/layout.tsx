@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
+import { BandeauApercu } from "@/components/BandeauApercu";
 import { BandeauDemo } from "@/components/BandeauDemo";
 import { ErreurReporter } from "@/components/ErreurReporter";
 import { ServiceIndisponible } from "@/components/ServiceIndisponible";
@@ -112,6 +113,8 @@ export default function RootLayout({
         {!demoBlocked && <SessionInit />}
         {!demoBlocked && <EnvoiEnAttente />}
         {!demoBlocked && <MajCarteHorsLigne />}
+        {/* Aperçus Vercel seulement (vraie base) : bandeau rouge hors démo */}
+        {process.env.VERCEL_ENV === "preview" && <BandeauApercu />}
         <BandeauDemo />
         <AppShell>{demoBlocked ? <ServiceIndisponible /> : children}</AppShell>
       </body>

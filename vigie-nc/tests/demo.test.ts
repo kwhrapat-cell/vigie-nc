@@ -77,3 +77,10 @@ test("démo : l'annonce de la commune est visible à la position simulée", () =
   assert.ok(dansPerimetre(ANNONCE_DEMO.zone, DEMO_POSITION));
   assert.ok(ANNONCE_DEMO.zone.rayonM >= 1_000 && ANNONCE_DEMO.zone.rayonM <= 60_000);
 });
+
+test("démonstrations : chaque démo a sa page de départ", async () => {
+  const { DEMO_DEPART, DEMO_MONT_DORE, DEMO_PAITA, DEMO_SMTI } = await import("../lib/demo");
+  assert.equal(DEMO_DEPART[DEMO_MONT_DORE], "/");
+  assert.match(DEMO_DEPART[DEMO_PAITA], /^\/org\/paita#/);
+  assert.match(DEMO_DEPART[DEMO_SMTI], /^\/org\/smti-rai#/);
+});
