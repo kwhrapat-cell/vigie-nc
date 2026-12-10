@@ -20,7 +20,7 @@ import { envoyerMessageVoyageurs, messagesVoyageurs, type MessageVoyageurs } fro
 import { heureNoumea, statutPoint } from "@/lib/org-tableau";
 import { REPORT_TYPE_LABELS, type Report, type ReportType } from "@/lib/types";
 
-interface Element {
+interface ElementLigne {
   id: string;
   type: Exclude<ReportType, "sos">;
   lat: number;
@@ -55,15 +55,15 @@ export function OngletLignes({
   const [envoyes, setEnvoyes] = useState<MessageVoyageurs[]>(() => messagesVoyageurs());
   const [envoye, setEnvoye] = useState<MessageVoyageurs | null>(null);
 
-  const elements = useMemo<Element[]>(() => {
-    const e: Element[] = points
+  const elements = useMemo<ElementLigne[]>(() => {
+    const e: ElementLigne[] = points
       .filter((r): r is Report & { type: Exclude<ReportType, "sos"> } => r.type !== "sos")
       .map((r) => ({
         id: `pub-${r.id}`,
         type: r.type,
         lat: r.lat,
         lng: r.lng,
-        lieu: r.place,
+        lieu: r.place ?? null,
         depuis: r.createdAt,
         statut: statutPoint(r).libelle,
         chauffeur: false,
