@@ -77,7 +77,8 @@ body:has(.theme-clair) {
 :root {
   --demo-h: 0px;
 }
-html.mode-demo {
+html.mode-demo,
+html.mode-apercu {
   --demo-h: 30px;
 }
 

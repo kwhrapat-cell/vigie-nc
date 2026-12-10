@@ -234,6 +234,13 @@ vigie-nc/
                   BandeauDemo (bandeau « Démonstration · données fictives » +
                   « Quitter » en haut de tous les écrans pendant la démo ;
                   classe mode-demo sur <html>, --demo-h retiré de la carte),
+                  BandeauApercu (décision de Patrice du 10/12/2026, après un
+                  signalement de test parti sur la vraie carte depuis un
+                  aperçu) : bandeau ROUGE « Aperçu de test · ce que tu publies
+                  ici est RÉEL » + lien « Démos », sur les APERÇUS Vercel
+                  seulement (VERCEL_ENV = preview, app/layout.tsx) et hors
+                  démo ; jamais sur vigie-nc.com ; même hauteur que le bandeau
+                  de démo (classe mode-apercu, --demo-h),
                   DemoLanceur (boutons de /demo),
                   ModStatsPanel (onglet Chiffres de /moderation ; résumé à copier dans
                   lib/chiffres-resume.ts : période réelle si le comptage a moins de 30 jours,
