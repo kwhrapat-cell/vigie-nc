@@ -85,8 +85,11 @@ vigie-nc/
                     de la session anonyme)
                   + pages légales (/conditions, /confidentialite, /mentions-legales)
                   + /affiche (l'affiche à envoyer par lien ; images dans public/affiche/)
-                  + /demo (démonstration Mont-Dore pour les mairies, lib/demo.ts ; rien
-                    n'y mène depuis l'appli, noindex)
+                  + /demo (démonstrations, rien n'y mène depuis l'appli, noindex :
+                    Mont-Dore = appli des habitants, lib/demo.ts ; et, décision de
+                    Patrice du 10/12/2026, deux démos de l'ESPACE PRO : mairie de
+                    Païta (/org/paita) et SMTI · réseau Raï (/org/smti-rai), voir
+                    lib/demo-pro.ts et lib/org-demo.ts)
                   + /moderation (écran des modérateurs, code personnel ; lien discret en bas du Profil ;
                     onglet « Travaux » : date de fin des chantiers (moderation_chantier) ;
                     onglet « Historique » : tout ce qui a été publié (300 au plus), bouton
@@ -320,6 +323,28 @@ vigie-nc/
                      réglages : garde demoActive()), pas de vigilance Météo-France
                      ni de trajet personnel. useDemo() pour l'affichage (faux au
                      premier rendu, comme le serveur). Testé par tests/demo.test.ts
+    demo-pro.ts      démos de l'espace Pro (10/12/2026) : scénario FICTIF de fortes
+                     pluies sur le sud-ouest (SCENARIO_SUD_OUEST : Païta sur RT1,
+                     RM4, VE2, puis la RT1 jusqu'à Moindou), espaces ORG_DEMO_PAITA
+                     (commune 98821, agents, signalements internes, annonce) et
+                     ORG_DEMO_SMTI (transporteur, chauffeurs et leurs remontées),
+                     LIGNES_RAI_DEMO (tracés RT1 Nouméa → Bourail 164 km et →
+                     aéroport de La Tontouta, lus dans la carte de l'appli),
+                     adresses @exemple.nc, source « Ville de Païta (exemple) ».
+                     Testé par tests/lignes.test.ts
+    org-demo.ts      lib/org-client.ts pendant une démo Pro (`demoPro()`) : chaque
+                     fonction répond depuis la mémoire (rien lu ni écrit dans la
+                     base ; ERREUR_DEMO pour connexion, création, quitter) ; les
+                     points publiés vont dans demo-store (« Vérifié · … (exemple) »,
+                     fusion avec un signalement proche) et les annonces aussi : on
+                     les voit aussitôt avec « Voir côté habitants » (même onglet).
+                     Lignes et messages aux voyageurs : démo SMTI SEULEMENT
+                     (lignesDemo, envoyerMessageVoyageurs), PRÉVU POUR LE PILOTE,
+                     affiché comme tel (onglet « Lignes », OngletLignes)
+    lignes.ts        lignes d'un transporteur, logique pure : points dans le couloir
+                     de 300 m dans l'ordre de la route (km), état (« Rien de
+                     signalé », « 2 dangers · 1 à surveiller »), message proposé
+                     aux voyageurs (200 caractères ; jamais route libre)
     useLiveReports.ts carte en direct (temps réel vigie_signal) + dernière
                      carte gardée pour l'affichage sans réseau (réseau perdu en
                      cours de route : « Pas de réseau : la carte date de… »)

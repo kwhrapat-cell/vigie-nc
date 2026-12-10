@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui";
 
-export type Onglet = "tableau" | "situation" | "carte" | "prives" | "public" | "membres" | "reglages";
+export type Onglet = "tableau" | "situation" | "lignes" | "carte" | "prives" | "public" | "membres" | "reglages";
 
 /**
  * Onglets de l'espace, dans l'ordre du menu. `label` : titre de l'en-tête ;
@@ -12,12 +12,16 @@ export type Onglet = "tableau" | "situation" | "carte" | "prives" | "public" | "
 export const ONGLETS: { id: Onglet; label: string; menu: string; court: string }[] = [
   { id: "tableau", label: "Tableau de bord", menu: "Tableau de bord", court: "Tableau" },
   { id: "situation", label: "Point de situation", menu: "Point de situation", court: "Situation" },
+  // Lignes d'un transporteur : démonstration SMTI seulement (prévu pour le pilote)
+  { id: "lignes", label: "Lignes et voyageurs", menu: "Lignes", court: "Lignes" },
   { id: "carte", label: "Carte", menu: "Carte", court: "Carte" },
   { id: "prives", label: "Signalements privés", menu: "Signalements privés", court: "Privés" },
   { id: "public", label: "Publier pour les habitants", menu: "Publier", court: "Publier" },
   { id: "membres", label: "Membres", menu: "Membres", court: "Membres" },
   { id: "reglages", label: "Réglages", menu: "Réglages", court: "Réglages" },
 ];
+
+export type DefOnglet = (typeof ONGLETS)[number];
 
 export function estOnglet(v: string): v is Onglet {
   return ONGLETS.some((o) => o.id === v);
@@ -50,6 +54,13 @@ function Icone({ id }: { id: Onglet }) {
         <svg {...p}>
           <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
           <path d="M14 3v5h5M9 13h6M9 17h4" />
+        </svg>
+      );
+    case "lignes":
+      return (
+        <svg {...p}>
+          <rect x="4" y="3" width="16" height="15" rx="3" />
+          <path d="M4 11h16M8 18v3M16 18v3" />
         </svg>
       );
     case "carte":
@@ -100,9 +111,11 @@ export function MenuLateral({
   onglet,
   onOnglet,
   badges,
+  liste = ONGLETS,
 }: {
   nom: string;
   sousTitre: string;
+  liste?: DefOnglet[];
   onglet: Onglet;
   onOnglet: (o: Onglet) => void;
   badges: Partial<Record<Onglet, number>>;
@@ -135,7 +148,7 @@ export function MenuLateral({
       </Link>
 
       <nav className="mt-4 flex flex-col gap-0.5" aria-label="Sections de l'espace">
-        {ONGLETS.map((o) => {
+        {liste.map((o) => {
           const actif = onglet === o.id;
           const n = badges[o.id] ?? 0;
           return (
@@ -174,14 +187,16 @@ export function OngletsTelephone({
   onglet,
   onOnglet,
   badges,
+  liste = ONGLETS,
 }: {
+  liste?: DefOnglet[];
   onglet: Onglet;
   onOnglet: (o: Onglet) => void;
   badges: Partial<Record<Onglet, number>>;
 }) {
   return (
     <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-4 gap-1 lg:hidden print:hidden">
-      {ONGLETS.map((o) => {
+      {liste.map((o) => {
         const n = badges[o.id] ?? 0;
         return (
           <button

@@ -79,7 +79,9 @@ export function OngletTableau({
   erreurPublics,
   onVerifier,
   onOnglet,
+  transporteur = false,
 }: {
+  transporteur?: boolean;
   nomOrg: string;
   territoire: Territoire | null | undefined;
   aTerritoire: boolean;
@@ -157,7 +159,7 @@ export function OngletTableau({
           valeur={String(enAttente.length)}
           ton="ochre"
           attention={enAttente.length > 0}
-          detail={attente !== null ? `le plus ancien : ${dureeCourte(attente)}` : null}
+          detail={attente !== null ? `le plus ancien : il y a ${dureeCourte(attente)}` : null}
         />
         {aTerritoire ? (
           <>
@@ -176,7 +178,7 @@ export function OngletTableau({
           </>
         ) : (
           <Chiffre
-            titre="Signalements privés ouverts"
+            titre={transporteur ? "Remontées des chauffeurs ouvertes" : "Signalements privés ouverts"}
             valeur={prives ? String(privesOuverts.length) : "…"}
             detail="vus par vos membres seulement"
           />

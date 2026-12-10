@@ -7,7 +7,8 @@
 // rechargement de la page.
 
 import { ajouterJours, aujourdhuiNoumea } from "./chantier";
-import { ANNONCE_DEMO, demoActive, SCENARIO_MONT_DORE } from "./demo";
+import { ANNONCE_DEMO, demoActive, demoPro, DEMO_PRO_POSITION, SCENARIO_MONT_DORE, type DemoSignalement } from "./demo";
+import { ANNONCE_DEMO_PAITA, SCENARIO_SUD_OUEST } from "./demo-pro";
 import { distanceM, GRAND_NOUMEA, LatLng, offsetKm } from "./geo";
 import type { ReportRow } from "./reports-api";
 import {
@@ -99,7 +100,7 @@ function seed(center: LatLng | null) {
     // Démonstration Mont-Dore (lien /demo) : scénario à des endroits fixes,
     // jamais déplacé vers l'utilisateur.
     anchoredOnUser = true;
-    seedMontDore();
+    seedScenario(demoPro() ? SCENARIO_SUD_OUEST : SCENARIO_MONT_DORE);
     return;
   }
   if (center) anchoredOnUser = true;
@@ -164,10 +165,11 @@ function seed(center: LatLng | null) {
   add("route_coupee", 4.6, 3.2, 15, 0, { relaySource: "facebook", place: "Info relayée (démo)" });
 }
 
-// Scénario fictif d'une matinée de fortes pluies au Mont-Dore (lib/demo.ts).
-function seedMontDore() {
+// Scénario fictif d'une matinée de fortes pluies : Mont-Dore (lib/demo.ts)
+// ou sud-ouest pour les démos de l'espace Pro (lib/demo-pro.ts).
+function seedScenario(scenario: DemoSignalement[]) {
   const now = Date.now();
-  for (const s of SCENARIO_MONT_DORE) {
+  for (const s of scenario) {
     const chantier = s.type === "travaux" && s.finDansJours != null;
     store.push({
       id: `demo-md-${store.length + 1}`,
@@ -199,9 +201,23 @@ function seedMontDore() {
 // à chaque rechargement).
 let annonceDemoCreee: number | null = null;
 
-/** Annonces générales en mode démo : celle du scénario Mont-Dore, sinon aucune. */
+/** Annonces générales en mode démo : celle du scénario Mont-Dore, ou celles publiées dans la démo Pro. */
 export function demoAnnonces(): Annonce[] {
   if (!demoActive()) return [];
+  if (demoPro()) {
+    const now = Date.now();
+    return annoncesPro()
+      .filter((a) => a.retireeAt === null && a.expiresAt > now)
+      .map((a) => ({
+        id: a.id,
+        niveau: a.niveau,
+        texte: a.texte,
+        source: a.source,
+        createdAt: new Date(a.createdAt).toISOString(),
+        expiresAt: new Date(a.expiresAt).toISOString(),
+        zone: { id: "demo-paita", nom: "Païta", lat: DEMO_PRO_POSITION.lat, lng: DEMO_PRO_POSITION.lng, rayonM: 20_000 },
+      }));
+  }
   const now = Date.now();
   annonceDemoCreee ??= now - ANNONCE_DEMO.ageMin * MIN;
   const fin = annonceDemoCreee + (ANNONCE_DEMO.ageMin + ANNONCE_DEMO.dureeMin) * MIN;
@@ -524,4 +540,143 @@ export function demoFlag(reportId: string, deviceId: string, reason: FlagReason)
     return { resultat: "masque", masque: true };
   }
   return { resultat: "enregistre", masque: r.contentHiddenAt !== null };
+}
+
+// ---------------------------------------------------------------------
+// Démonstrations de l'espace Pro (lib/org-demo.ts) : points « Vérifié »
+// publiés et annonces de la commune, en mémoire, visibles aussitôt sur la
+// carte des habitants de la démo (même onglet).
+// ---------------------------------------------------------------------
+
+export interface DemoAnnoncePro {
+  id: string;
+  niveau: Annonce["niveau"];
+  texte: string;
+  source: string;
+  createdAt: number;
+  expiresAt: number;
+  retireeAt: number | null;
+  notifier: boolean;
+}
+
+let annoncesProListe: DemoAnnoncePro[] | null = null;
+
+/** Annonces de la démo Païta (celle du scénario, puis celles publiées pendant la démo). */
+export function annoncesPro(): DemoAnnoncePro[] {
+  if (annoncesProListe === null) {
+    const now = Date.now();
+    annoncesProListe = [
+      {
+        id: "demo-annonce-paita",
+        niveau: ANNONCE_DEMO_PAITA.niveau,
+        texte: ANNONCE_DEMO_PAITA.texte,
+        source: "Ville de Païta (exemple)",
+        createdAt: now - ANNONCE_DEMO_PAITA.ageMin * MIN,
+        expiresAt: now + (ANNONCE_DEMO_PAITA.dureeH * 60 - ANNONCE_DEMO_PAITA.ageMin) * MIN,
+        retireeAt: null,
+        notifier: true,
+      },
+    ];
+  }
+  return annoncesProListe;
+}
+
+export function demoPublierAnnonce(a: { niveau: Annonce["niveau"]; texte: string; dureeH: number; notifier: boolean; source: string }): string {
+  const now = Date.now();
+  const id = `demo-annonce-${now}`;
+  annoncesPro().unshift({ id, niveau: a.niveau, texte: a.texte, source: a.source, createdAt: now, expiresAt: now + a.dureeH * 60 * MIN, retireeAt: null, notifier: a.notifier });
+  notify();
+  return id;
+}
+
+export function demoRetirerAnnonce(id: string) {
+  const a = annoncesPro().find((x) => x.id === id);
+  if (a && a.retireeAt === null) a.retireeAt = Date.now();
+  notify();
+}
+
+/** Points « Vérifié » d'une source : en cours, ou finis depuis moins de 24 h (liste de l'espace). */
+export function demoPublies(source: string) {
+  seed(null);
+  const now = Date.now();
+  return store
+    .filter((r) => r.officialSource === source && r.type !== "sos")
+    .filter((r) => isActive(r, now) || (r.resolvedAt ?? r.expiresAt) > now - 24 * 60 * MIN)
+    .map((r) => ({
+      id: r.id,
+      type: r.type as Exclude<ReportType, "sos">,
+      lieu: r.place,
+      description: r.description,
+      lat: r.lat,
+      lng: r.lng,
+      created_at: new Date(r.createdAt).toISOString(),
+      expires_at: new Date(r.expiresAt).toISOString(),
+      fin_annoncee: r.endDate ?? null,
+      confirmations: counts(r).confirmations,
+      actif: isActive(r, now),
+    }));
+}
+
+/**
+ * Publier un point « Vérifié » (même règle que org_publier_officiel) : un
+ * signalement du même type tout proche devient « Vérifié » au lieu d'un
+ * doublon ; sinon un nouveau point. Durée en heures, ou date de fin pour
+ * les travaux.
+ */
+export function demoPublierOfficiel(p: {
+  type: Exclude<ReportType, "sos">;
+  lat: number;
+  lng: number;
+  lieu: string;
+  description: string;
+  dureeH: number;
+  fin: string | null;
+  source: string;
+}): { id: string; resultat: "cree" | "verifie_existant" } {
+  seed(null);
+  const now = Date.now();
+  const expiresAt = p.fin ? new Date(`${p.fin}T23:59:00+11:00`).getTime() : now + p.dureeH * 60 * MIN;
+  const proche = store.find(
+    (r) => r.type === p.type && isActive(r, now) && distanceM(r, p) <= REPORT_TYPE_MERGE_RADIUS_M[p.type],
+  );
+  if (proche) {
+    proche.officialSource = p.source;
+    if (p.description.trim()) proche.description = p.description.trim();
+    if (p.lieu.trim()) proche.place = p.lieu.trim();
+    proche.expiresAt = Math.max(proche.expiresAt, expiresAt);
+    proche.endDate = p.fin;
+    notify();
+    return { id: proche.id, resultat: "verifie_existant" };
+  }
+  const id = `demo-pro-${store.length + 1}`;
+  store.push({
+    id,
+    type: p.type,
+    lat: p.lat,
+    lng: p.lng,
+    photoUrl: null,
+    description: p.description.trim() || null,
+    riskLevel: null,
+    place: p.lieu.trim() || null,
+    officialSource: p.source,
+    relaySource: null,
+    createdAt: now,
+    expiresAt,
+    resolvedAt: null,
+    lastConfirmedAt: null,
+    author: "demo-espace",
+    votes: new Map(),
+    flags: new Map(),
+    contentHiddenAt: null,
+    endDate: p.fin,
+  });
+  notify();
+  return { id, resultat: "cree" };
+}
+
+/** Retirer de la carte un point publié pendant la démo. */
+export function demoTerminerOfficiel(id: string) {
+  const r = store.find((x) => x.id === id);
+  if (r && r.resolvedAt === null) r.resolvedAt = Date.now();
+  notify();
 }

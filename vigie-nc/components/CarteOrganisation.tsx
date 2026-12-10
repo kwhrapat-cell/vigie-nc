@@ -59,7 +59,9 @@ export function FormeSource({ source, couleur = "#7FC9C4" }: { source: SourceCar
  * quelqu'un n'est mis dans la carte). `contour` : territoire officiel de
  * l'organisation (étape 2d) : tracé, et la carte s'y cadre ; null : aucun ;
  * undefined : encore en chargement (le cadrage attend). `numeros` : repères
- * numérotés (point de situation), dans l'ordre de la liste.
+ * numérotés (point de situation), dans l'ordre de la liste. `lignes` : tracés
+ * des lignes d'un transporteur (démo SMTI), sous les points ; la carte s'y
+ * cadre, puis sur `ligneCadree` quand elle change.
  */
 export function CarteOrganisation({
   points,
@@ -68,9 +70,13 @@ export function CarteOrganisation({
   onSelection,
   contour,
   numeros,
+  lignes,
+  ligneCadree,
 }: {
   contour?: MultiPolygone | null;
   numeros?: Record<string, number>;
+  lignes?: { id: string; points: [number, number][]; couleur: string; attenue?: boolean }[];
+  ligneCadree?: string | null;
   points: PointCarte[];
   visibles: Record<SourceCarte, boolean>;
   selection: string | null;
@@ -81,6 +87,7 @@ export function CarteOrganisation({
   const carte = useRef<Leaflet.Map | null>(null);
   const couche = useRef<Leaflet.LayerGroup | null>(null);
   const coucheContour = useRef<Leaflet.Polygon | null>(null);
+  const coucheLignes = useRef<Leaflet.LayerGroup | null>(null);
   const debrancher = useRef<(() => void) | null>(null);
   const cadreFait = useRef(false);
   const [prete, setPrete] = useState(false);
@@ -156,7 +163,7 @@ export function CarteOrganisation({
         .addTo(groupe);
     }
     // Au premier affichage, sans territoire : cadrer sur les points privés s'il y en a.
-    if (!cadreFait.current && contour === null && points.length > 0) {
+    if (!cadreFait.current && contour === null && !lignes?.length && points.length > 0) {
       const prives = points.filter((p) => p.source === "prive");
       if (prives.length > 0) {
         map.fitBounds(L.latLngBounds(prives.map((p) => [p.lat, p.lng] as [number, number])), {
@@ -167,7 +174,30 @@ export function CarteOrganisation({
       }
       cadreFait.current = true;
     }
-  }, [prete, points, visibles, selection, contour, numeros]);
+  }, [prete, points, visibles, selection, contour, numeros, lignes]);
+
+  // Lignes d'un transporteur, sous les points ; cadrage sur toutes, puis sur celle choisie.
+  const cleLignes = (lignes ?? []).map((l) => `${l.id}:${l.attenue ? 0 : 1}`).join(",");
+  useEffect(() => {
+    const L = leaflet.current;
+    const map = carte.current;
+    if (!prete || !L || !map) return;
+    coucheLignes.current?.remove();
+    coucheLignes.current = null;
+    if (!lignes?.length) return;
+    const groupe = L.layerGroup().addTo(map);
+    coucheLignes.current = groupe;
+    for (const l of lignes) {
+      // Liseré blanc dessous : le tracé reste lisible sur toutes les routes du fond.
+      L.polyline(l.points, { color: "#ffffff", weight: 8, opacity: l.attenue ? 0.4 : 0.9, interactive: false }).addTo(groupe);
+      L.polyline(l.points, { color: l.couleur, weight: 4.5, opacity: l.attenue ? 0.35 : 0.9, interactive: false }).addTo(groupe);
+    }
+    const cible = lignes.find((l) => l.id === ligneCadree);
+    const tous = (cible ? [cible] : lignes).flatMap((l) => l.points);
+    if (tous.length > 1) map.fitBounds(L.latLngBounds(tous), { padding: [24, 24], animate: cadreFait.current });
+    cadreFait.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- redessiné quand les lignes ou leur état changent
+  }, [prete, cleLignes, ligneCadree]);
 
   // Contour du territoire, sous les points ; la carte s'y cadre une fois.
   useEffect(() => {

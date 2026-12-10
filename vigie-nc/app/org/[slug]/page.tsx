@@ -35,6 +35,8 @@ import {
   type SignalementPrive,
 } from "@/lib/org-client";
 import { heureNoumea } from "@/lib/org-tableau";
+import { demoPro } from "@/lib/demo";
+import { lignesDemo } from "@/lib/org-demo";
 import { fetchNearby } from "@/lib/reports-api";
 import {
   dansTerritoire,
@@ -46,7 +48,8 @@ import {
 import { REPORT_TYPE_LABELS, type Report } from "@/lib/types";
 import { OrgCarte, OrgEntete } from "../OrgEntete";
 import { FormulaireSignalement } from "./FormulaireSignalement";
-import { estOnglet, MenuLateral, ONGLETS, OngletsTelephone, type Onglet } from "./MenuOrg";
+import { estOnglet, MenuLateral, ONGLETS, OngletsTelephone, type DefOnglet, type Onglet } from "./MenuOrg";
+import { OngletLignes } from "./OngletLignes";
 import { OngletMembres } from "./OngletMembres";
 import { OngletPublic, type DemandePublication } from "./OngletPublic";
 import { OngletReglages } from "./OngletReglages";
@@ -97,6 +100,9 @@ export default function EspaceOrganisationPage() {
   const [majA, setMajA] = useState<Date | null>(null);
   const [demande, setDemande] = useState<DemandePublication | null>(null);
   const numeroDemande = useRef(0);
+  // Démonstration de l'espace Pro (lib/org-demo.ts) : faux au premier rendu, comme le serveur.
+  const [demo, setDemo] = useState(false);
+  useEffect(() => setDemo(demoPro()), []);
 
   // Onglet dans l'adresse : /org/paita#situation s'ouvre sur le point de situation.
   useEffect(() => {
@@ -301,10 +307,22 @@ export default function EspaceOrganisationPage() {
   const nbAVerifier = publicsZone.filter((r) => !r.officialSource?.trim()).length;
   const detailPublic = selection && selection.source !== "prive" ? publics.find((r) => `pub-${r.id}` === selection.id) : null;
   const detailPrive = selection?.source === "prive" ? (prives ?? []).find((s) => `prv-${s.id}` === selection.id) : null;
-  const titreOnglet = ONGLETS.find((o) => o.id === onglet)?.label ?? "";
+  const lignes = lignesDemo(org.id);
+  const transporteur = org.categorie === "transporteur";
+  // Onglets de cet espace : « Lignes » seulement avec des lignes (démo SMTI) ;
+  // « Publier » caché dans une démo sans territoire ; transporteur : les
+  // signalements privés sont les remontées des chauffeurs.
+  const onglets: DefOnglet[] = ONGLETS.filter(
+    (o) => (o.id !== "lignes" || lignes.length > 0) && (o.id !== "public" || !demo || aTerritoire),
+  ).map((o) =>
+    o.id === "prives" && transporteur
+      ? { ...o, label: "Remontées des chauffeurs", menu: "Remontées terrain", court: "Remontées" }
+      : o,
+  );
+  const titreOnglet = onglets.find((o) => o.id === onglet)?.label ?? "";
   const rappelTerritoire = territoire && territoireARappeler(org.nom, territoire) ? libelleTerritoire(territoire) : null;
   const badges = { tableau: nbAVerifier, prives: prives ? nbPrivesOuverts : 0 };
-  const large = onglet === "tableau" || onglet === "situation" || onglet === "carte";
+  const large = onglet === "tableau" || onglet === "situation" || onglet === "carte" || onglet === "lignes";
 
   // « Vérifier et publier » (tableau de bord) : formulaire de publication
   // pré-rempli ; « + Publier un point » (en-tête) : formulaire vide.
@@ -325,6 +343,7 @@ export default function EspaceOrganisationPage() {
         onglet={onglet}
         onOnglet={allerA}
         badges={badges}
+        liste={onglets}
       />
       <main className="min-w-0 flex-1 pb-12">
         <div className="lg:hidden print:hidden">
@@ -351,11 +370,19 @@ export default function EspaceOrganisationPage() {
               Mis à jour à {heureNoumea(majA)}
             </span>
           )}
+          {demo && (
+            <Link
+              href="/"
+              className="ml-auto flex min-h-[44px] shrink-0 items-center rounded-lg border border-line px-4 text-[14px] font-semibold text-mist"
+            >
+              Voir côté habitants
+            </Link>
+          )}
           {publier && onglet !== "public" && (
             <button
               type="button"
               onClick={() => demanderPublication()}
-              className="ml-auto min-h-[44px] shrink-0 rounded-lg bg-primary px-4 text-[14px] font-semibold text-white active:bg-primary-strong"
+              className={`${demo ? "" : "ml-auto "}min-h-[44px] shrink-0 rounded-lg bg-primary px-4 text-[14px] font-semibold text-white active:bg-primary-strong`}
             >
               + Publier un point
             </button>
@@ -376,7 +403,15 @@ export default function EspaceOrganisationPage() {
             </p>
           )}
 
-          <OngletsTelephone onglet={onglet} onOnglet={allerA} badges={badges} />
+          <OngletsTelephone onglet={onglet} onOnglet={allerA} badges={badges} liste={onglets} />
+          {demo && (
+            <Link
+              href="/"
+              className="mt-2 flex min-h-[44px] items-center justify-center rounded-xl border border-line bg-panel text-[14px] font-semibold text-mist lg:hidden print:hidden"
+            >
+              Voir côté habitants (carte publique de la démo)
+            </Link>
+          )}
 
           {erreurAction && (
             <p className="mt-3 text-[14px] text-danger" role="alert">
@@ -398,8 +433,11 @@ export default function EspaceOrganisationPage() {
             erreurPublics={erreurPublics}
             onVerifier={demanderPublication}
             onOnglet={allerA}
+            transporteur={transporteur}
           />
         )}
+
+        {onglet === "lignes" && lignes.length > 0 && <OngletLignes lignes={lignes} points={publics} prives={prives} />}
 
         {onglet === "situation" && (
           <OngletSituation

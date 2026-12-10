@@ -14,7 +14,8 @@
 // envoi par Brevo (SMTP) — voir CLAUDE.md.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { demoActive } from "./demo";
+import { demoActive, demoPro } from "./demo";
+import * as demo from "./org-demo";
 import {
   champsStatut,
   normaliserEmail,
@@ -62,6 +63,8 @@ export interface CompteOrg {
 
 /** Le compte connecté à l'espace organisation, ou null. */
 export async function compteConnecte(): Promise<CompteOrg | null> {
+  // Démonstration de l'espace Pro (lib/org-demo.ts) : rien n'est lu ni écrit dans la base.
+  if (demoPro()) return demo.compteConnecte();
   const c = orgSupabase();
   if (!c) return null;
   const { data } = await c.auth.getSession();
@@ -72,6 +75,7 @@ export async function compteConnecte(): Promise<CompteOrg | null> {
 
 /** Envoie le code de connexion à cette adresse (crée le compte s'il n'existe pas). */
 export async function envoyerCode(email: string): Promise<void> {
+  if (demoPro()) throw new Error(demo.ERREUR_DEMO);
   const captchaToken = turnstileConfigured ? await getTurnstileToken() : undefined;
   const { error } = await requis().auth.signInWithOtp({
     email: normaliserEmail(email),
@@ -82,6 +86,7 @@ export async function envoyerCode(email: string): Promise<void> {
 
 /** Vérifie le code reçu ; ouvre la session de l'espace organisation. */
 export async function verifierCode(email: string, code: string): Promise<CompteOrg> {
+  if (demoPro()) throw new Error(demo.ERREUR_DEMO);
   const { data, error } = await requis().auth.verifyOtp({
     email: normaliserEmail(email),
     token: code,
@@ -95,6 +100,7 @@ export async function verifierCode(email: string, code: string): Promise<CompteO
 
 /** Déconnexion de l'espace organisation seulement (rien ne change pour l'appli publique). */
 export async function deconnecter(): Promise<void> {
+  if (demoPro()) return;
   const c = orgSupabase();
   if (c) await c.auth.signOut({ scope: "local" });
 }
@@ -118,6 +124,7 @@ interface LigneMembre {
 
 /** Les organisations dont je suis membre (la base ne montre que les miennes). */
 export async function mesOrganisations(moi: string): Promise<MonOrganisation[]> {
+  if (demoPro()) return demo.mesOrganisations();
   const { data, error } = await requis()
     .from("memberships")
     .select("role, organizations(id, slug, nom, categorie, statut, commune_code, province)")
@@ -131,6 +138,7 @@ export async function mesOrganisations(moi: string): Promise<MonOrganisation[]> 
 
 /** Ce compte peut-il créer une organisation ? (liste tenue par l'équipe, migration 06) */
 export async function peutCreer(): Promise<boolean> {
+  if (demoPro()) return false;
   const { data, error } = await requis().rpc("org_peut_creer");
   if (error) return false;
   return data === true;
@@ -143,6 +151,7 @@ export async function creerOrganisation(
   categorie: OrgCategorie,
   territoire: string | null = null,
 ): Promise<string> {
+  if (demoPro()) throw new Error(demo.ERREUR_DEMO);
   const { data, error } = await requis().rpc("org_creer", {
     p_slug: slug.trim(),
     p_nom: nom.trim(),
@@ -155,6 +164,7 @@ export async function creerOrganisation(
 
 /** Communes et provinces proposées à la création (déjà prises : marquées). */
 export async function territoiresLibres(): Promise<{ communes: TerritoireChoix[]; provinces: TerritoireChoix[] }> {
+  if (demoPro()) throw new Error(demo.ERREUR_DEMO);
   const { data, error } = await requis().rpc("org_territoires_libres");
   if (error) throw error;
   const lignes = (data ?? []) as (TerritoireChoix & { genre: string })[];
@@ -168,6 +178,7 @@ export async function territoiresLibres(): Promise<{ communes: TerritoireChoix[]
 
 /** Contour du territoire de l'organisation (null : elle n'en a pas). */
 export async function territoireOrganisation(orgId: string): Promise<Territoire | null> {
+  if (demoPro()) return demo.territoireOrganisation();
   const { data, error } = await requis().rpc("org_territoire", { p_org: orgId });
   if (error) throw error;
   if (!data || typeof data !== "object") return null;
@@ -181,6 +192,7 @@ export async function territoireOrganisation(orgId: string): Promise<Territoire 
 
 /** Une de mes organisations par son adresse, avec mon rôle (null : pas membre ou introuvable). */
 export async function monOrganisation(slug: string, moi: string): Promise<MonOrganisation | null> {
+  if (demoPro()) return demo.monOrganisation(slug);
   const liste = await mesOrganisations(moi);
   return liste.find((o) => o.slug === slug) ?? null;
 }
@@ -208,6 +220,7 @@ const COLONNES_SIG = "id, type, lat, lng, lieu, description, statut, resolu_le, 
 
 /** Les signalements privés de l'organisation (les 200 plus récents). */
 export async function signalementsPrives(orgId: string): Promise<SignalementPrive[]> {
+  if (demoPro()) return demo.signalementsPrives();
   const { data, error } = await requis()
     .from("org_signalements")
     .select(COLONNES_SIG)
@@ -227,6 +240,7 @@ export interface NouveauSignalementPrive {
 }
 
 export async function creerSignalementPrive(orgId: string, s: NouveauSignalementPrive): Promise<SignalementPrive> {
+  if (demoPro()) return demo.creerSignalementPrive(s);
   const { data, error } = await requis()
     .from("org_signalements")
     .insert({
@@ -244,6 +258,7 @@ export async function creerSignalementPrive(orgId: string, s: NouveauSignalement
 }
 
 export async function changerStatutSignalement(id: string, statut: StatutSignalement): Promise<void> {
+  if (demoPro()) return demo.changerStatutSignalement(id, statut);
   const { data, error } = await requis().from("org_signalements").update(champsStatut(statut)).eq("id", id).select("id");
   if (error) throw error;
   // Rien de modifié : la base a refusé (rôle, organisation suspendue).
@@ -251,6 +266,7 @@ export async function changerStatutSignalement(id: string, statut: StatutSignale
 }
 
 export async function supprimerSignalementPrive(id: string): Promise<void> {
+  if (demoPro()) return demo.supprimerSignalementPrive(id);
   const { data, error } = await requis().from("org_signalements").delete().eq("id", id).select("id");
   if (error) throw error;
   if (!data || data.length === 0) throw new Error("acces_refuse");
@@ -270,6 +286,7 @@ export interface Membre {
 }
 
 export async function membres(orgId: string): Promise<Membre[]> {
+  if (demoPro()) return demo.membres();
   const { data, error } = await requis().rpc("org_membres", { p_org: orgId });
   if (error) throw error;
   return (data ?? []) as Membre[];
@@ -285,6 +302,7 @@ export interface InvitationEnAttente {
 
 /** Invitations en attente (visibles des propriétaires et admins seulement). */
 export async function invitationsEnAttente(orgId: string): Promise<InvitationEnAttente[]> {
+  if (demoPro()) return demo.invitationsEnAttente();
   const { data, error } = await requis()
     .from("invitations")
     .select("id, email, role, created_at, expires_at")
@@ -299,6 +317,7 @@ export async function invitationsEnAttente(orgId: string): Promise<InvitationEnA
 
 /** Crée l'invitation ; renvoie le jeton à mettre dans le lien (montré une seule fois). */
 export async function inviter(orgId: string, email: string, role: OrgRole): Promise<string> {
+  if (demoPro()) return demo.inviter(email, role);
   const { data, error } = await requis().rpc("org_inviter", {
     p_org: orgId,
     p_email: normaliserEmail(email),
@@ -309,33 +328,39 @@ export async function inviter(orgId: string, email: string, role: OrgRole): Prom
 }
 
 export async function retirerInvitation(id: string): Promise<void> {
+  if (demoPro()) return demo.retirerInvitation(id);
   const { error } = await requis().rpc("org_retirer_invitation", { p_invitation: id });
   if (error) throw error;
 }
 
 export async function accepterInvitation(jeton: string): Promise<string> {
+  if (demoPro()) throw new Error(demo.ERREUR_DEMO);
   const { data, error } = await requis().rpc("org_accepter_invitation", { p_jeton: jeton });
   if (error) throw error;
   return data as string;
 }
 
 export async function changerRole(orgId: string, userId: string, role: OrgRole): Promise<void> {
+  if (demoPro()) return demo.changerRole(userId, role);
   const { error } = await requis().rpc("org_changer_role", { p_org: orgId, p_user: userId, p_role: role });
   if (error) throw error;
 }
 
 export async function retirerMembre(orgId: string, userId: string): Promise<void> {
+  if (demoPro()) return demo.retirerMembre(userId);
   const { error } = await requis().rpc("org_retirer_membre", { p_org: orgId, p_user: userId });
   if (error) throw error;
 }
 
 export async function quitter(orgId: string): Promise<void> {
+  if (demoPro()) throw new Error(demo.ERREUR_DEMO);
   const { error } = await requis().rpc("org_quitter", { p_org: orgId });
   if (error) throw error;
 }
 
 /** Nom et catégorie (propriétaires et admins ; l'adresse /org/<slug> ne change pas). */
 export async function modifierOrganisation(orgId: string, nom: string, categorie: OrgCategorie): Promise<void> {
+  if (demoPro()) return demo.modifierOrganisation(nom, categorie);
   const { data, error } = await requis()
     .from("organizations")
     .update({ nom: nom.trim(), categorie })
@@ -381,6 +406,7 @@ export async function publierOfficiel(
   orgId: string,
   p: NouvellePublication,
 ): Promise<{ id: string; resultat: "cree" | "verifie_existant" }> {
+  if (demoPro()) return demo.publierOfficiel(p);
   const { data, error } = await requis().rpc("org_publier_officiel", {
     p_org: orgId,
     p_type: p.type,
@@ -398,6 +424,7 @@ export async function publierOfficiel(
 
 /** Points publiés par l'espace : en cours, ou finis depuis moins de 24 h. */
 export async function publicationsOrg(orgId: string): Promise<Publication[]> {
+  if (demoPro()) return demo.publicationsOrg();
   const { data, error } = await requis().rpc("org_publications_liste", { p_org: orgId });
   if (error) throw error;
   return (Array.isArray(data) ? data : []) as Publication[];
@@ -405,6 +432,7 @@ export async function publicationsOrg(orgId: string): Promise<Publication[]> {
 
 /** Retire de la carte publique un point publié par l'espace. */
 export async function terminerPublication(orgId: string, reportId: string): Promise<void> {
+  if (demoPro()) return demo.terminerPublication(reportId);
   const { error } = await requis().rpc("org_terminer_publication", { p_org: orgId, p_report_id: reportId });
   if (error) throw error;
 }
@@ -436,6 +464,7 @@ export interface AnnoncesOrg {
 }
 
 export async function annoncesOrg(orgId: string): Promise<AnnoncesOrg> {
+  if (demoPro()) return demo.annoncesOrg();
   const { data, error } = await requis().rpc("org_annonces_liste", { p_org: orgId });
   if (error) throw error;
   const d = (data ?? {}) as Partial<AnnoncesOrg>;
@@ -451,6 +480,7 @@ export async function publierAnnonce(
   orgId: string,
   a: { niveau: AnnonceOrg["niveau"]; texte: string; dureeH: number; notifier: boolean },
 ): Promise<{ id: string; notifiee: boolean }> {
+  if (demoPro()) return demo.publierAnnonce(a);
   const { data, error } = await requis().rpc("org_annonce_publier", {
     p_org: orgId,
     p_niveau: a.niveau,
@@ -463,6 +493,7 @@ export async function publierAnnonce(
 }
 
 export async function retirerAnnonce(orgId: string, annonceId: string): Promise<void> {
+  if (demoPro()) return demo.retirerAnnonce(annonceId);
   const { error } = await requis().rpc("org_annonce_retirer", { p_org: orgId, p_annonce_id: annonceId });
   if (error) throw error;
 }
