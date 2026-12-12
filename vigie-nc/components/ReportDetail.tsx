@@ -18,6 +18,7 @@ import {
   Vote,
 } from "@/lib/types";
 import { ReliabilityBadge, TypeTile } from "./ui";
+import { PhotoFiche } from "./PhotoSignalement";
 import { useRetourFerme } from "@/lib/useRetourFerme";
 
 const FLAG_MESSAGES: Record<FlagResult, string> = {
@@ -268,18 +269,15 @@ export function ReportDetail({
           </p>
         )}
 
+        {/* Photo entière, et en plein écran au toucher (components/PhotoSignalement.tsx) */}
         {report.photoUrl && (
-          <figure className="mt-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={report.photoUrl}
-              alt={`Photo du signalement : ${report.label}`}
-              className="w-full max-h-60 object-cover rounded-xl border border-line"
-            />
-            <figcaption className="mt-1 text-[12px] text-mist-dim opacity-70">
-              Floutage automatique des visages détectés (il peut en manquer : signale-le ci-dessous)
-            </figcaption>
-          </figure>
+          <PhotoFiche
+            key={report.photoUrl}
+            src={report.photoUrl}
+            alt={`Photo du signalement : ${report.label}`}
+            titre={report.label}
+            sousTitre={[report.place, formatAge(report.createdAt)].filter(Boolean).join(" · ")}
+          />
         )}
 
         <p className="mt-3 text-[13px] text-mist-dim">
