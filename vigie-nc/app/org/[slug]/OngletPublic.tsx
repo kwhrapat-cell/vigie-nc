@@ -45,14 +45,20 @@ function finLisible(p: Publication): string {
 export function OngletPublic({
   org,
   territoire,
+  lectureSeule = false,
   onCarteChange,
 }: {
   org: MonOrganisation;
   territoire: Territoire | null | undefined;
+  /** Abonnement terminé : plus de publication, mais terminer et retirer restent possibles. */
+  lectureSeule?: boolean;
   onCarteChange: () => void;
 }) {
   const aTerritoire = Boolean(org.commune_code || org.province);
-  const publier = peutPublier(org.role, org.statut, aTerritoire);
+  // « gerer » : terminer un point, retirer une annonce (même sans abonnement,
+  // pour ne jamais laisser une information périmée sur la carte).
+  const gerer = peutPublier(org.role, org.statut, aTerritoire);
+  const publier = gerer && !lectureSeule;
   const [liste, setListe] = useState<Publication[] | null>(null);
   const [annonces, setAnnonces] = useState<AnnoncesOrg | null>(null);
   const [formulaire, setFormulaire] = useState<"point" | "annonce" | null>(null);
@@ -167,6 +173,8 @@ export function OngletPublic({
         <p className="mt-3 text-[13.5px] text-mist-dim">
           {org.statut === "suspendu"
             ? "Espace suspendu : publication impossible."
+            : gerer && lectureSeule
+            ? "Abonnement terminé : plus de nouvelle publication. Vous pouvez encore terminer un point ou retirer une annonce."
             : "Votre rôle (lecteur) permet de consulter ces publications, pas d'en faire."}
         </p>
       )}
@@ -234,7 +242,7 @@ export function OngletPublic({
                 {a.par ? ` · par ${a.par}` : ""}
                 {a.notifier ? (a.envoyee ? " · notification envoyée" : " · notification demandée") : ""}
               </p>
-              {publier && a.actif && (
+              {gerer && a.actif && (
                 <div className="mt-2 flex justify-end">
                   <button
                     type="button"
@@ -285,7 +293,7 @@ export function OngletPublic({
                   {p.description && <p className="mt-1 text-[14px] leading-relaxed">{p.description}</p>}
                 </div>
               </div>
-              {publier && p.actif && (
+              {gerer && p.actif && (
                 <div className="mt-2 flex justify-end">
                   <button
                     type="button"

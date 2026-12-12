@@ -7,6 +7,7 @@ import { CarteOrganisation, FormeSource, type PointCarte } from "@/components/Ca
 import { PrimaryButton, TypeTile } from "@/components/ui";
 import { formatAge } from "@/lib/geo";
 import {
+  bandeauAbonnement,
   libelleStatut,
   ligneRole,
   messageErreurOrg,
@@ -15,12 +16,14 @@ import {
   sourcePublique,
   SOURCES_CARTE,
   STATUTS_SIGNALEMENT,
+  type EtatAbonnement,
   type SourceCarte,
   type StatutSignalement,
 } from "@/lib/org";
 import {
   changerStatutSignalement,
   compteConnecte,
+  etatAbonnement,
   monOrganisation,
   signalementsPrives,
   supprimerSignalementPrive,
@@ -77,6 +80,8 @@ export default function EspaceOrganisationPage() {
   // Territoire officiel (étape 2d) : undefined = chargement, null = aucun.
   const [territoire, setTerritoire] = useState<Territoire | null | undefined>(undefined);
   const [seulementTerritoire, setSeulementTerritoire] = useState(true);
+  // Abonnement (migration 15) : undefined = chargement, null = aucun ou illisible.
+  const [abonnement, setAbonnement] = useState<EtatAbonnement | null | undefined>(undefined);
 
   useEffect(() => {
     let actif = true;
@@ -109,6 +114,14 @@ export default function EspaceOrganisationPage() {
   }, []);
 
   const orgId = org?.id;
+  useEffect(() => {
+    if (!orgId) return;
+    // Illisible (connexion) : rien n'est masqué, la base refusera si besoin.
+    etatAbonnement(orgId)
+      .then(setAbonnement)
+      .catch(() => setAbonnement(null));
+  }, [orgId, version]);
+
   const aTerritoire = Boolean(org?.commune_code || org?.province);
   useEffect(() => {
     if (!orgId) return;
@@ -218,7 +231,10 @@ export default function EspaceOrganisationPage() {
     );
   }
 
-  const ecriture = peutEcrireSignalement(org.role, org.statut);
+  // Abonnement terminé : consultation seulement (la base refuse aussi).
+  const lectureSeule = abonnement?.valide === false;
+  const bandeau = org.statut === "actif" ? bandeauAbonnement(abonnement) : null;
+  const ecriture = peutEcrireSignalement(org.role, org.statut) && !lectureSeule;
   const nbPrivesOuverts = (prives ?? []).filter((s) => s.statut !== "resolu").length;
   const detailPublic = selection && selection.source !== "prive" ? publics.find((r) => `pub-${r.id}` === selection.id) : null;
   const detailPrive = selection?.source === "prive" ? (prives ?? []).find((s) => `prv-${s.id}` === selection.id) : null;
@@ -242,6 +258,19 @@ export default function EspaceOrganisationPage() {
         {org.statut === "suspendu" && (
           <p className="mt-3 rounded-lg border border-ochre/40 bg-ochre/10 px-3 py-2 text-[14px] text-ochre">
             Espace suspendu : consultation seulement. Contactez l&apos;équipe Vigie NC.
+          </p>
+        )}
+        {bandeau && (
+          <p
+            role={bandeau.ton === "bloque" ? "alert" : undefined}
+            className={`mt-3 rounded-lg border px-3 py-2 text-[14px] ${
+              bandeau.ton === "bloque" ? "border-ochre/40 bg-ochre/10 text-ochre" : "border-line bg-panel text-mist"
+            }`}
+          >
+            {bandeau.texte}{" "}
+            <button type="button" onClick={() => setOnglet("reglages")} className="underline">
+              Voir l&apos;abonnement
+            </button>
           </p>
         )}
 
@@ -479,9 +508,14 @@ export default function EspaceOrganisationPage() {
           </section>
         )}
 
-        {onglet === "public" && <OngletPublic org={org} territoire={territoire} onCarteChange={chargerPublics} />}
-        {onglet === "membres" && <OngletMembres org={org} onMonRoleChange={() => setVersion((v) => v + 1)} />}
-        {onglet === "reglages" && <OngletReglages org={org} territoire={territoire} onModifie={() => setVersion((v) => v + 1)} />}
+        {onglet === "public" && <OngletPublic org={org} territoire={territoire} lectureSeule={lectureSeule} onCarteChange={chargerPublics} />}
+        {onglet === "membres" && <OngletMembres org={org} lectureSeule={lectureSeule} onMonRoleChange={() => setVersion((v) => v + 1)} />}
+        {onglet === "reglages" && <OngletReglages
+            org={org}
+            territoire={territoire}
+            abonnement={abonnement}
+            onModifie={() => setVersion((v) => v + 1)}
+          />}
       </div>
     </main>
   );

@@ -18,6 +18,7 @@ import { demoActive } from "./demo";
 import {
   champsStatut,
   normaliserEmail,
+  type EtatAbonnement,
   type OrgCategorie,
   type OrgRole,
   type OrgStatut,
@@ -177,6 +178,17 @@ export async function territoireOrganisation(orgId: string): Promise<Territoire 
     return null;
   }
   return { genre: t.genre, code: t.code, nom: t.nom, geo };
+}
+
+/**
+ * État de l'abonnement (migration 15), lisible par tous les membres
+ * (null : pas d'abonnement, ou pas membre).
+ */
+export async function etatAbonnement(orgId: string): Promise<EtatAbonnement | null> {
+  const { data, error } = await requis().rpc("org_abonnement_etat", { p_org: orgId });
+  if (error) throw error;
+  const ligne = (Array.isArray(data) ? data[0] : data) as EtatAbonnement | undefined;
+  return ligne && typeof ligne.valide === "boolean" ? ligne : null;
 }
 
 /** Une de mes organisations par son adresse, avec mon rôle (null : pas membre ou introuvable). */

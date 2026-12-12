@@ -1132,6 +1132,28 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   pas encore chargés : l'annonce n'est pas montrée (le cercle de Païta
   couvre aussi Dumbéa). La position n'est jamais envoyée. Écran : onglet
   Public, « Publier une annonce » (`FormulaireAnnonce`, `manqueAnnonce`).
+  ABONNEMENT QUI COMPTE (migration 15, décision de Patrice du 12/12/2026 :
+  « L'abonnement ne limite encore aucun droit. Corrige le » ; seulement les
+  espaces des entreprises et institutions, l'appli publique ne change pas
+  et un citoyen ne crée jamais de groupe). `org_abonnement_acces(statut,
+  fin)` : essai = `periode_fin` (30 jours posés par la base à la création,
+  `org_essai_jours()`), actif / pilote = sans limite ou fin + 15 jours
+  (`org_grace_jours()`), impayé = fin + 15 jours, annulé = fin ; pas
+  d'abonnement = fermé. Après : LECTURE SEULE, erreur `abonnement_inactif`
+  posée par des déclencheurs (org_signalements insert/update,
+  org_publications « publier » / « annonce_publier », invitations, nouveau
+  membre non propriétaire), seulement si `auth.uid()` est connu (l'éditeur
+  SQL passe). Restent possibles : terminer un point, retirer une annonce,
+  supprimer un signalement privé, rôles, retirer, quitter, renommer.
+  `org_abonnement_etat(org)` pour l'écran (tous les membres) : bandeau en
+  haut de /org/<slug> (`bandeauAbonnement`), bloc « Abonnement » des
+  Réglages (`ligneAbonnement`), boutons masqués (`lectureSeule`). Paiement
+  sur facture (Stripe n'accepte pas les entreprises de Calédonie, vérifié le
+  12/12/2026) ; activer à réception du paiement, éditeur SQL :
+  `select vigie_abonnement_activer('<slug>', 'pro', '2027-12-31');`
+  (dernier jour payé, heure de Nouméa ; null + 'pilote' = sans limite),
+  tout changement noté dans `org_abonnements_journal`. Relancer 15 après
+  11 (11 recrée org_publications). Essais B1-B8 `essais-abonnement.sql`.
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
