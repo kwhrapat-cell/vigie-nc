@@ -63,6 +63,9 @@ begin
   insert into memberships (organization_id, user_id, role) values
     (v_a, a_op, 'operator'), (v_a, a_view, 'viewer'), (v_b, b_op, 'owner');
 
+  -- Abonnement en cours (migration 15 : sans abonnement, lecture seule).
+  insert into subscriptions (organization_id) values (v_a), (v_b) on conflict do nothing;
+
   -- P1 : un opérateur publie dans sa commune : point public « Vérifié »
   -- au nom de l'espace, noté avec son auteur.
   perform pg_temp.etre(a_op);

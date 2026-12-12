@@ -37,7 +37,16 @@ function dateCourte(iso: string): string {
  * inviter par un LIEN à partager soi-même (WhatsApp, SMS, e-mail) ;
  * invitations en attente. Boutons selon le rôle ; la base décide.
  */
-export function OngletMembres({ org, onMonRoleChange }: { org: MonOrganisation; onMonRoleChange: () => void }) {
+export function OngletMembres({
+  org,
+  lectureSeule = false,
+  onMonRoleChange,
+}: {
+  org: MonOrganisation;
+  /** Abonnement terminé : plus d'invitation (changer un rôle, retirer restent possibles). */
+  lectureSeule?: boolean;
+  onMonRoleChange: () => void;
+}) {
   const gerer = peutGererMembres(org.role, org.statut);
   const [liste, setListe] = useState<Membre[] | null>(null);
   const [invitations, setInvitations] = useState<InvitationEnAttente[]>([]);
@@ -124,7 +133,12 @@ export function OngletMembres({ org, onMonRoleChange }: { org: MonOrganisation; 
         </p>
       )}
 
-      {gerer && (
+      {gerer && lectureSeule && (
+        <p className="rounded-xl border border-line bg-panel-2 px-3 py-3 text-[14px] text-mist-dim">
+          Abonnement terminé : plus de nouvelle invitation. Vous pouvez encore changer un rôle ou retirer un membre.
+        </p>
+      )}
+      {gerer && !lectureSeule && (
         <div className="rounded-xl border border-line bg-panel-2 px-3 py-4">
           <h2 className="font-display text-[17px] font-semibold">Inviter quelqu&apos;un</h2>
           {!lien ? (

@@ -71,6 +71,9 @@ begin
   insert into memberships (organization_id, user_id, role) values
     (v_a, a_op, 'operator'), (v_a, a_view, 'viewer'), (v_b, b_op, 'owner');
 
+  -- Abonnement en cours (migration 15 : sans abonnement, lecture seule).
+  insert into subscriptions (organization_id) values (v_a), (v_b) on conflict do nothing;
+
   -- A1 : un opérateur publie : annonce visible de tous avec le nom de
   -- l'espace et le territoire de la commune (cercle qui la contient).
   perform pg_temp.etre(a_op);
@@ -207,6 +210,7 @@ begin
     insert into organizations (id, slug, nom, categorie, province, created_by) values
       (v_p, 'annonce-essai-' || substr(v_p::text, 1, 8), 'Province essai annonces', 'province', v_libre, p_op);
     insert into memberships (organization_id, user_id, role) values (v_p, p_op, 'owner');
+    insert into subscriptions (organization_id) values (v_p) on conflict do nothing;
     perform pg_temp.etre(p_op);
     v_r := org_annonce_publier(v_p, 'urgence', 'Alerte cyclonique de niveau 1 sur la province', 12, false);
     perform pg_temp.admin_base();

@@ -40,6 +40,9 @@ begin
   insert into memberships (organization_id, user_id, role) values
     (v_a, a_own, 'owner'), (v_a, a_view, 'viewer'), (v_b, b_own, 'owner');
 
+  -- Abonnement en cours (migration 15 : sans abonnement, lecture seule).
+  insert into subscriptions (organization_id) values (v_a), (v_b) on conflict do nothing;
+
   -- M1 : un membre (même lecteur) voit les membres de son organisation.
   perform pg_temp.etre(a_view);
   select count(*), string_agg(email || ':' || role || ':' || est_moi, ',' order by email)

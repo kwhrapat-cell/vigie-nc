@@ -135,6 +135,8 @@ const MESSAGES: Record<string, string> = {
   trop_d_annonces: "Limite atteinte : 10 annonces par 24 heures. Réessayez plus tard.",
   trop_de_notifications: "Limite atteinte : 3 annonces notifiées par 24 heures. Publiez-la sans notification.",
   annonce_introuvable: "Cette annonce n'a pas été publiée par votre espace.",
+  abonnement_inactif:
+    "L'abonnement de cet espace est terminé : consultation seulement. Écrivez à l'équipe Vigie NC pour le renouveler.",
 };
 
 /**
@@ -160,6 +162,7 @@ export function codeErreurOrg(err: unknown): string {
     "trop_d_annonces",
     "trop_de_notifications",
     "annonce_introuvable",
+    "abonnement_inactif",
     "acces_refuse",
     "compte_requis",
     "creation_reservee",
@@ -446,4 +449,113 @@ export function manqueAnnonce(b: BrouillonAnnonce): string | null {
   if (n > 280) return MESSAGES.annonce_trop_longue;
   if (b.notifier && b.niveau === "info") return MESSAGES.annonce_notif_info;
   return null;
+}
+
+// ---------------------------------------------------------------------
+// Abonnement (migration 15) : après la date d'accès, l'espace passe en
+// lecture seule. ⚠️ Règles alignées sur org_abonnement_acces() du SQL :
+// l'écran ne fait qu'informer et masquer, la base décide.
+// ---------------------------------------------------------------------
+
+export type PlanAbonnement = "decouverte" | "pro" | "entreprise";
+export type StatutAbonnement = "essai" | "actif" | "pilote" | "impaye" | "annule";
+
+export interface EtatAbonnement {
+  plan: PlanAbonnement;
+  statut: StatutAbonnement;
+  /** Fin de la période payée (ou de l'essai), null = sans date. */
+  periode_fin: string | null;
+  /** Accès complet jusqu'à… (délai de grâce compris), null = sans limite ou déjà fermé. */
+  acces_jusqu_au: string | null;
+  valide: boolean;
+}
+
+export const ESSAI_JOURS = 30;
+export const GRACE_JOURS = 15;
+/** Prévenir quand il reste moins de… */
+export const ABONNEMENT_RAPPEL_JOURS = 10;
+
+export const PLAN_LIBELLES: Record<PlanAbonnement, string> = {
+  decouverte: "Découverte",
+  pro: "Pro",
+  entreprise: "Entreprise",
+};
+
+export const STATUT_ABONNEMENT_LIBELLES: Record<StatutAbonnement, string> = {
+  essai: "Essai gratuit",
+  actif: "Actif",
+  pilote: "Pilote",
+  impaye: "Paiement en attente",
+  annule: "Résilié",
+};
+
+/** Date courte, heure de Nouméa : « 12/01/2027 ». */
+export function dateNoumea(iso: string): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Pacific/Noumea",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+/**
+ * Dernier jour inclus d'une période qui se termine à cette heure : une fin
+ * à minuit (Nouméa) le 01/01 donne « 31/12 » (vigie_abonnement_activer
+ * enregistre minuit après le dernier jour payé).
+ */
+export function dernierJour(iso: string): string {
+  return dateNoumea(new Date(new Date(iso).getTime() - 1000).toISOString());
+}
+
+/** Jours entiers restants avant une date (0 si passée). */
+export function joursRestants(iso: string, maintenant = new Date()): number {
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - maintenant.getTime()) / 86_400_000));
+}
+
+/**
+ * Bandeau à montrer en haut de l'espace (null = rien à dire) :
+ * lecture seule, ou fin proche (essai, impayé, résiliation, période payée).
+ */
+export function bandeauAbonnement(
+  etat: EtatAbonnement | null | undefined,
+  maintenant = new Date(),
+): { ton: "bloque" | "rappel"; texte: string } | null {
+  if (!etat) return null;
+  if (!etat.valide) {
+    return {
+      ton: "bloque",
+      texte:
+        "Abonnement terminé : l'espace est en consultation seulement. Écrivez à l'équipe Vigie NC pour le renouveler.",
+    };
+  }
+  if (!etat.acces_jusqu_au) return null;
+  const jours = joursRestants(etat.acces_jusqu_au, maintenant);
+  const date = dernierJour(etat.acces_jusqu_au);
+  if (etat.statut === "impaye") {
+    return { ton: "rappel", texte: `Paiement en attente : accès complet jusqu'au ${date} inclus.` };
+  }
+  if (jours > ABONNEMENT_RAPPEL_JOURS) return null;
+  const reste = jours <= 1 ? "moins d'un jour" : `${jours} jours`;
+  if (etat.statut === "essai") {
+    return { ton: "rappel", texte: `Essai gratuit : encore ${reste} (jusqu'au ${date}).` };
+  }
+  return { ton: "rappel", texte: `Abonnement : encore ${reste} d'accès complet (jusqu'au ${date}).` };
+}
+
+/** Ligne de l'onglet Réglages : « Pro · Actif · payé jusqu'au 31/12/2027 ». */
+export function ligneAbonnement(etat: EtatAbonnement): string {
+  const debut = `${PLAN_LIBELLES[etat.plan] ?? etat.plan} · ${STATUT_ABONNEMENT_LIBELLES[etat.statut] ?? etat.statut}`;
+  if (!etat.periode_fin) return etat.valide ? `${debut} · sans date de fin` : debut;
+  const date = dernierJour(etat.periode_fin);
+  switch (etat.statut) {
+    case "essai":
+      return `${debut} · jusqu'au ${date}`;
+    case "annule":
+      return `${debut} · accès jusqu'au ${date}`;
+    case "impaye":
+      return `${debut} · échéance du ${date}`;
+    default:
+      return `${debut} · payé jusqu'au ${date}`;
+  }
 }

@@ -4,7 +4,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import { libelleTerritoire, type Territoire } from "@/lib/territoire";
-import { CATEGORIES, erreurNom, messageErreurOrg, peutGererMembres, type OrgCategorie } from "@/lib/org";
+import { CONTACT_MAILTO } from "@/lib/legal";
+import {
+  CATEGORIES,
+  erreurNom,
+  GRACE_JOURS,
+  ligneAbonnement,
+  messageErreurOrg,
+  peutGererMembres,
+  type EtatAbonnement,
+  type OrgCategorie,
+} from "@/lib/org";
 import { modifierOrganisation, quitter, type MonOrganisation } from "@/lib/org-client";
 import { CHAMP } from "../OrgEntete";
 
@@ -16,10 +26,13 @@ import { CHAMP } from "../OrgEntete";
 export function OngletReglages({
   org,
   territoire,
+  abonnement,
   onModifie,
 }: {
   org: MonOrganisation;
   territoire?: Territoire | null;
+  /** undefined = chargement, null = aucun abonnement lisible. */
+  abonnement?: EtatAbonnement | null;
   onModifie: () => void;
 }) {
   // Rattachée à une commune ou une province (étape 2d) : catégorie fixée.
@@ -121,6 +134,33 @@ export function OngletReglages({
           {message.texte}
         </p>
       )}
+
+      <div className="mt-4 rounded-xl border border-line bg-panel-2 px-3 py-4">
+        <h2 className="font-display text-[17px] font-semibold">Abonnement</h2>
+        {abonnement === undefined && <p className="mt-2 text-[14px] text-mist-dim">Chargement…</p>}
+        {abonnement === null && (
+          <p className="mt-2 text-[14px] text-mist-dim">Aucun abonnement enregistré pour cet espace.</p>
+        )}
+        {abonnement && (
+          <>
+            <p className="mt-2 text-[14.5px]">{ligneAbonnement(abonnement)}</p>
+            <p className={`mt-1 text-[13.5px] ${abonnement.valide ? "text-mist-dim" : "text-ochre"}`}>
+              {abonnement.valide
+                ? "Toutes les fonctions sont ouvertes."
+                : "Consultation seulement : plus de nouvelle publication, annonce, signalement privé ni invitation."}
+            </p>
+          </>
+        )}
+        <p className="mt-3 text-[13.5px] leading-relaxed text-mist-dim">
+          Paiement sur facture (virement ou mandat administratif). Après l&apos;échéance d&apos;une période payée, l&apos;espace reste complet
+          pendant {GRACE_JOURS} jours, puis passe en consultation seulement : rien n&apos;est effacé. Pour souscrire,
+          prolonger ou changer d&apos;offre :{" "}
+          <a href={CONTACT_MAILTO} className="text-lagoon underline">
+            écrire à l&apos;équipe Vigie NC
+          </a>
+          .
+        </p>
+      </div>
 
       <div className="mt-4 rounded-xl border border-line bg-panel px-3 py-4">
         <h2 className="font-display text-[16px] font-semibold">Quitter l&apos;organisation</h2>

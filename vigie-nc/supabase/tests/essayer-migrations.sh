@@ -39,6 +39,7 @@ psql_ -f tests/essais-membres.sql
 psql_ -f tests/essais-territoires.sql
 psql_ -f tests/essais-publier.sql
 psql_ -f tests/essais-org-annonces.sql
+psql_ -f tests/essais-abonnement.sql
 psql_ -f tests/essais.sql
 annuler
 test "$(psql -tAc "select count(*) from vigie_migrations")" = "0"
@@ -53,8 +54,10 @@ psql_ -f tests/essais-membres.sql
 psql_ -f tests/essais-territoires.sql
 psql_ -f tests/essais-publier.sql
 psql_ -f tests/essais-org-annonces.sql
+psql_ -f tests/essais-abonnement.sql
 
 # Annuler 09 puis 08 seuls : plus de territoires, organisations gardées.
+psql_ -f migrations/2026-12-12-15-abonnement-droits-annuler.sql
 psql_ -f migrations/2026-12-08-13-org-annonces-annuler.sql
 psql_ -f migrations/2026-12-08-12-annonces-territoire-annuler.sql
 psql_ -f migrations/2026-12-08-11-org-publier-annuler.sql
@@ -87,11 +90,14 @@ for f in migrations/2026-12-08-09-communes-[0-9].sql; do psql_ -f "$f"; done
 psql_ -f migrations/2026-12-08-11-org-publier.sql
 psql_ -f migrations/2026-12-08-12-annonces-territoire.sql
 psql_ -f migrations/2026-12-08-13-org-annonces.sql
+# 11 recrée org_publications : relancer 15 pour remettre son garde.
+psql_ -f migrations/2026-12-12-15-abonnement-droits.sql
 psql_ -f tests/essais-creation-reservee.sql
 psql_ -f tests/essais-membres.sql
 psql_ -f tests/essais-territoires.sql
 psql_ -f tests/essais-publier.sql
 psql_ -f tests/essais-org-annonces.sql
+psql_ -f tests/essais-abonnement.sql
 
 echo "=== Scénario 2 : base avec l'ancien système (comme la production)"
 base_neuve essai_migrations_ancien
@@ -114,6 +120,7 @@ psql_ -f tests/essais-membres.sql
 psql_ -f tests/essais-territoires.sql
 psql_ -f tests/essais-publier.sql
 psql_ -f tests/essais-org-annonces.sql
+psql_ -f tests/essais-abonnement.sql
 psql_ -f tests/essais.sql
 annuler
 # L'ancien système est revenu à l'identique.
