@@ -131,7 +131,19 @@ vigie-nc/
                   Dis-le aux autres » — Toujours là / C'est terminé, 52 px —, puis
                   les détails ; le nombre de téléphones n'est plus répété (ligne
                   seulement en cas de désaccord) ; « Voir dans Maps » en bouton
-                  secondaire, jamais rouge),
+                  secondaire, jamais rouge ; photo : PhotoFiche, ci-dessous),
+                  PhotoSignalement (décision de Patrice du 13/12/2026 : « dès que
+                  tu cliques sur l'incident, tu vois la photo en grand ») :
+                  PhotoFiche = photo ENTIÈRE dans la fiche (plus recadrée,
+                  45dvh au plus), bouton « Agrandir », « Chargement de la
+                  photo… », message si elle ne s'affiche pas ; PhotoPleinEcran
+                  (portail dans <body>, z-[80]) = fond noir, zoom à deux doigts,
+                  double toucher, molette, déplacement de la photo agrandie
+                  (logique pure lib/zoom-photo.ts, tests/zoom-photo.test.ts),
+                  « Revenir à la photo entière » ; fermée par la croix, Échap
+                  (capturé : la fiche dessous reste ouverte), le bouton Retour
+                  (useRetourFerme) ou un toucher à côté de la photo. Même adresse
+                  d'image que la fiche : rien de plus n'est téléchargé,
                   PositionPicker, BottomNav, ui.tsx (Logo, TypeTile, boutons…),
                   AidePosition (position bloquée ou introuvable, ouverte par
                   « Activer ma position » ou un rayon touché sans position :
