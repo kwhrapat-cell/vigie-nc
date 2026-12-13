@@ -379,8 +379,8 @@ grant execute on function org_rapports_hebdo_preparer(text) to anon, authenticat
 do $cron$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('vigie-rapports-hebdo', '*/10 19-20 * * 0',
-                          'select public.vigie_rapports_appeler()');
+    execute $q$select cron.schedule('vigie-rapports-hebdo', '*/10 19-20 * * 0',
+                                    'select public.vigie_rapports_appeler()')$q$;
   end if;
 end
 $cron$;

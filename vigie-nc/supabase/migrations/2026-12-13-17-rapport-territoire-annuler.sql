@@ -5,9 +5,9 @@
 
 do $cron$
 begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron')
-     and exists (select 1 from cron.job where jobname = 'vigie-rapports-hebdo') then
-    perform cron.unschedule('vigie-rapports-hebdo');
+  -- SQL dynamique : sans pg_cron, cron.job n'existe pas (rien à planifier).
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    execute $q$select cron.unschedule(jobid) from cron.job where jobname = 'vigie-rapports-hebdo'$q$;
   end if;
 end
 $cron$;
