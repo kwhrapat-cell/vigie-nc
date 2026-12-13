@@ -8,7 +8,11 @@ import { creerSignalementPrive, type SignalementPrive } from "@/lib/org-client";
 import { REPORT_TYPE_SHORT, SIGNALABLE_TYPES } from "@/lib/types";
 import { useGeolocation, type GeoPosition } from "@/lib/useGeolocation";
 import type { LatLng } from "@/lib/geo";
+import { libelleLieu, type LieuTrouve } from "@/lib/recherche-rue";
+import type { Territoire } from "@/lib/territoire";
 import { CHAMP } from "../OrgEntete";
+import { ChercherLieu } from "./ChercherLieu";
+import { reversePlace } from "@/lib/place";
 
 type TypePrive = (typeof SIGNALABLE_TYPES)[number];
 
@@ -18,16 +22,20 @@ type TypePrive = (typeof SIGNALABLE_TYPES)[number];
  */
 export function FormulaireSignalement({
   orgId,
+  territoire,
   onCree,
   onAnnuler,
 }: {
   orgId: string;
+  /** Territoire de l'espace (recherche de rue limitée à lui) ; null ou absent : toute la Calédonie. */
+  territoire?: Territoire | null;
   onCree: (s: SignalementPrive) => void;
   onAnnuler: () => void;
 }) {
   const [type, setType] = useState<TypePrive | null>(null);
   const [position, setPosition] = useState<LatLng | null>(null);
   const [gps, setGps] = useState<GeoPosition | null>(null);
+  const [recentrer, setRecentrer] = useState(0);
   const [lieu, setLieu] = useState("");
   const [description, setDescription] = useState("");
   const [occupe, setOccupe] = useState(false);
@@ -35,6 +43,22 @@ export function FormulaireSignalement({
   const { locate, status } = useGeolocation();
 
   const manque = manqueSignalement({ type, position, lieu, description });
+
+  function lieuTrouve(l: LieuTrouve) {
+    setGps(null);
+    setPosition({ lat: l.lat, lng: l.lng });
+    setRecentrer((n) => n + 1);
+    setLieu((avant) => (avant.trim() ? avant : libelleLieu(l).slice(0, SIG_LIEU_MAX)));
+  }
+
+  async function positionPhoto(p: { lat: number; lng: number }) {
+    setGps(null);
+    setPosition(p);
+    setRecentrer((n) => n + 1);
+    // Nom de la rue pour le champ « Lieu », s'il est vide (Nominatim, comme Signaler)
+    const nom = await reversePlace(p.lat, p.lng);
+    if (nom) setLieu((avant) => (avant.trim() ? avant : nom.slice(0, SIG_LIEU_MAX)));
+  }
 
   async function maPosition() {
     try {
@@ -84,6 +108,8 @@ export function FormulaireSignalement({
         ))}
       </div>
 
+      <ChercherLieu onPhoto={positionPhoto} territoire={territoire ?? null} onChoisir={lieuTrouve} />
+
       <div className="mt-4 flex items-center justify-between gap-2">
         <p className="text-[14px] text-mist-dim">Position (touchez la carte)</p>
         <button
@@ -96,7 +122,7 @@ export function FormulaireSignalement({
         </button>
       </div>
       <div className="relative mt-2 h-[260px] overflow-hidden rounded-xl border border-line">
-        <PositionPicker value={position} gps={gps} onChange={setPosition} label="Position du signalement privé" />
+        <PositionPicker value={position} gps={gps} recentrer={recentrer} onChange={setPosition} label="Position du signalement privé" />
       </div>
 
       <label htmlFor="sig-lieu" className="mt-4 block text-[14px] text-mist-dim">
