@@ -149,6 +149,12 @@ export default function ConfidentialitePage() {
           l&apos;agent pendant 48 heures, pour limiter le nombre de lectures.
         </p>
         <p>
+          Le « Rapport du territoire » des espaces (formule Pro) est rédigé par l&apos;IA à partir de chiffres
+          calculés par notre base sur les signalements de la carte publique : types, lieux, dates, nombres et sources
+          officielles. Aucun texte écrit par un habitant, aucune photo, aucun SOS ni aucune identité n&apos;est envoyé à
+          l&apos;IA. Les rapports sont gardés 12 mois et lisibles seulement par les membres de l&apos;espace.
+        </p>
+        <p>
           Si ta position est refusée ou introuvable, tu peux <strong>choisir ta zone sur la carte</strong>. Ce repère
           reste sur ton appareil ; comme la position, il est envoyé seulement au moment de la recherche des
           signalements autour, sans être enregistré. Il ne sert jamais à confirmer ni à déclarer terminé un

@@ -44,9 +44,10 @@ import { OrgCarte, OrgEntete } from "../OrgEntete";
 import { FormulaireSignalement } from "./FormulaireSignalement";
 import { OngletMembres } from "./OngletMembres";
 import { OngletPublic } from "./OngletPublic";
+import { OngletRapport } from "./OngletRapport";
 import { OngletReglages } from "./OngletReglages";
 
-type Onglet = "carte" | "prives" | "public" | "membres" | "reglages";
+type Onglet = "carte" | "rapport" | "prives" | "public" | "membres" | "reglages";
 
 const COULEUR_STATUT: Record<StatutSignalement, string> = {
   ouvert: "border-danger/50 text-danger",
@@ -274,10 +275,11 @@ export default function EspaceOrganisationPage() {
           </p>
         )}
 
-        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-5 gap-1">
+        <div role="tablist" aria-label="Sections de l'espace" className="mt-4 grid grid-cols-3 gap-1 sm:grid-cols-6">
           {(
             [
               ["carte", "Carte", 0],
+              ["rapport", "Rapport", 0],
               ["prives", "Privés", prives ? nbPrivesOuverts : 0],
               ["public", "Public", 0],
               ["membres", "Membres", 0],
@@ -509,6 +511,9 @@ export default function EspaceOrganisationPage() {
           </section>
         )}
 
+        {onglet === "rapport" && (
+          <OngletRapport org={org} territoire={territoire} abonnement={abonnement} lectureSeule={lectureSeule} />
+        )}
         {onglet === "public" && <OngletPublic org={org} territoire={territoire} lectureSeule={lectureSeule} onCarteChange={chargerPublics} />}
         {onglet === "membres" && <OngletMembres org={org} lectureSeule={lectureSeule} onMonRoleChange={() => setVersion((v) => v + 1)} />}
         {onglet === "reglages" && <OngletReglages

@@ -14,6 +14,7 @@
 // envoi par Brevo (SMTP) — voir CLAUDE.md.
 
 import { lireIndices, type IndiceLieu } from "@/lib/lieu-photo";
+import { lireDonnees, lireTexteEnregistre, type DonneesRapport, type GenreRapport, type TexteRapport } from "@/lib/rapport";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoActive } from "./demo";
 import {
@@ -510,4 +511,60 @@ export async function lireLieuPhoto(orgId: string, imageBase64: string): Promise
     throw new Error(code || "ia_indisponible");
   }
   return lireIndices(corps);
+}
+
+// ---------------------------------------------------------------------
+// Rapport du territoire (migration 17, formule Pro ou essai).
+
+export interface RapportOrg {
+  id: string;
+  genre: GenreRapport;
+  debut: string;
+  fin: string;
+  statut: "en_cours" | "pret" | "echec";
+  donnees: DonneesRapport | null;
+  texte: TexteRapport | null;
+  created_at: string;
+}
+
+/** Les rapports de l'espace (12 mois, 60 au plus), du plus récent au plus ancien. */
+export async function rapportsOrg(orgId: string): Promise<RapportOrg[]> {
+  const { data, error } = await requis().rpc("org_rapports_liste", { p_org: orgId });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: String(r.id),
+    genre: r.genre === "situation" ? "situation" : "semaine",
+    debut: String(r.debut),
+    fin: String(r.fin),
+    statut: r.statut === "pret" || r.statut === "echec" ? r.statut : "en_cours",
+    donnees: lireDonnees(r.donnees),
+    texte: lireTexteEnregistre(r.texte),
+    created_at: String(r.created_at),
+  }));
+}
+
+/** Demande un rapport (20 à 40 s : la base calcule, l'IA rédige). */
+export async function demanderRapport(orgId: string, genre: GenreRapport): Promise<void> {
+  const c = requis();
+  const { data } = await c.auth.getSession();
+  const jeton = data.session?.access_token;
+  if (!jeton) throw new Error("compte_requis");
+  let res: Response;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 65000);
+    res = await fetch("/api/org/rapport", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${jeton}` },
+      body: JSON.stringify({ org: orgId, genre }),
+    });
+    clearTimeout(timer);
+  } catch {
+    throw new Error("reseau");
+  }
+  if (!res.ok) {
+    const corps = (await res.json().catch(() => null)) as { erreur?: unknown } | null;
+    throw new Error(typeof corps?.erreur === "string" ? corps.erreur : "inconnu");
+  }
 }

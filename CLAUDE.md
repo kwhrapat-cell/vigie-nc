@@ -76,6 +76,10 @@ vigie-nc/
                   + /api/trajet (appelé par la base, pg_cron 5 min : point « avant départ »)
                   + /api/org/lieu-photo (espaces /org : l'IA lit panneaux et enseignes
                     d'une photo sans GPS, renvoie des noms ; migration 16)
+                  + /api/org/rapport (espaces /org : Rapport du territoire demandé par un
+                    membre, jeton du compte) et /api/org/rapport/hebdo (appelé par la
+                    base, pg_cron « vigie-rapports-hebdo », lundi 6 h-8 h Nouméa) ;
+                    migration 17, lib/rapport.ts, lib/rapport-serveur.ts
                   + /api/analyser-photo (photo d'abord : photo DÉJÀ préparée sur le
                     téléphone + jeton de session ; ia_photo_autoriser puis analyserPhotoIa
                     de lib/ia.ts, 7 s au plus, 9 s côté téléphone ; rien n'est gardé)
@@ -1187,6 +1191,24 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   `ia_quota` (`org_ia_lieu_max_heure()`, clé `ia_lieu_max_heure`, 200) ;
   coupée par `ia_photo` = `non` (`ia_coupee`). Trace privée `org_ia_appels`
   (48 h). Essais L1-L8 `essais-ia-lieu.sql`.
+  RAPPORT DU TERRITOIRE (migration 17, décisions de Patrice du 13/12/2026 :
+  premier service IA payant, Sonnet 5.5, formule Pro seulement, ouvert
+  pendant l'essai ; pilote = tout ouvert). `org_rapport_donnees(org, debut,
+  fin)` (interne) CALCULE les chiffres du territoire (marge 300 m, jamais
+  de SOS ni de description) : catégories vs période d'avant, endroits qui
+  reviennent (90 j, même type à 400 m, ≥ 2 jours), dangers en cours,
+  chantiers, publications. L'IA (`ecrireRapportIa`, lib/ia.ts,
+  claude-sonnet-5-5, effort low) ne fait que les mettre en phrases ;
+  l'écran lit les chiffres dans `donnees`. `org_rapport_demander(org,
+  genre)` (owner/admin/operator, abonnement, `org_rapport_inclus` =
+  essai/pilote/plan pro|entreprise — aligné sur `rapportInclus` de
+  lib/rapport.ts —, territoire, interrupteur `ia_rapport`, 10 par 24 h et
+  par espace, `ia_rapport_max_heure` = 100) ; `org_rapport_enregistrer`
+  et `org_rapports_hebdo_preparer` (3 par appel) protégées par
+  `notif_secret` ; `org_rapports_liste` (membres) ; table privée
+  `org_rapports` (12 mois). Essais R1-R10 `essais-rapport.sql`. Écran :
+  onglet « Rapport » de /org/<slug> (OngletRapport), « Relire et publier
+  cette annonce » = FormulaireAnnonce prérempli (`texteInitial`).
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).
