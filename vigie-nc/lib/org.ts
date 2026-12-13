@@ -137,6 +137,12 @@ const MESSAGES: Record<string, string> = {
   annonce_introuvable: "Cette annonce n'a pas été publiée par votre espace.",
   abonnement_inactif:
     "L'abonnement de cet espace est terminé : consultation seulement. Écrivez à l'équipe Vigie NC pour le renouveler.",
+  lieu_ia_heure: "Limite atteinte : 10 lectures de photo par l'IA par heure. Tapez la rue, ou touchez la carte.",
+  lieu_ia_jour: "Limite de l'espace atteinte pour aujourd'hui (lectures de photo par l'IA). Tapez la rue, ou touchez la carte.",
+  ia_quota: "L'IA est très demandée en ce moment : réessayez dans quelques minutes, ou tapez la rue.",
+  ia_coupee: "La lecture des photos par l'IA est arrêtée pour le moment. Tapez la rue, ou touchez la carte.",
+  ia_non_configuree: "La lecture des photos par l'IA n'est pas disponible. Tapez la rue, ou touchez la carte.",
+  ia_indisponible: "L'IA n'a pas pu lire la photo. Réessayez, ou tapez la rue.",
 };
 
 /**
@@ -163,6 +169,11 @@ export function codeErreurOrg(err: unknown): string {
     "trop_de_notifications",
     "annonce_introuvable",
     "abonnement_inactif",
+    "lieu_ia_heure",
+    "lieu_ia_jour",
+    "ia_quota",
+    "ia_coupee",
+    "ia_non_configuree",
     "acces_refuse",
     "compte_requis",
     "creation_reservee",

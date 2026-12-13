@@ -146,7 +146,7 @@ export function FormulairePublication({
         ))}
       </div>
 
-      <ChercherLieu onPhoto={positionPhoto} territoire={territoire} onChoisir={lieuTrouve} />
+      <ChercherLieu orgId={orgId} onPhoto={positionPhoto} territoire={territoire} onChoisir={lieuTrouve} />
 
       <div className="mt-4 flex items-center justify-between gap-2">
         <p className="text-[14px] text-mist-dim">Position (touchez la carte)</p>

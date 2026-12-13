@@ -13,6 +13,7 @@
 // Réglages Supabase : modèle d'e-mail « Magic Link » avec {{ .Token }},
 // envoi par Brevo (SMTP) — voir CLAUDE.md.
 
+import { lireIndices, type IndiceLieu } from "@/lib/lieu-photo";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoActive } from "./demo";
 import {
@@ -477,4 +478,36 @@ export async function publierAnnonce(
 export async function retirerAnnonce(orgId: string, annonceId: string): Promise<void> {
   const { error } = await requis().rpc("org_annonce_retirer", { p_org: orgId, p_annonce_id: annonceId });
   if (error) throw error;
+}
+
+// ---------------------------------------------------------------------
+// Lieu d'une photo SANS position GPS, lu par l'IA (migration 16, espaces
+// payants ou en essai). Le téléphone envoie une copie réduite, sans
+// métadonnées ; la route renvoie seulement des noms à chercher.
+
+export async function lireLieuPhoto(orgId: string, imageBase64: string): Promise<IndiceLieu[]> {
+  const c = requis();
+  const { data } = await c.auth.getSession();
+  const jeton = data.session?.access_token;
+  if (!jeton) throw new Error("compte_requis");
+  let res: Response;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    res = await fetch("/api/org/lieu-photo", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${jeton}` },
+      body: JSON.stringify({ org: orgId, image: imageBase64 }),
+    });
+    clearTimeout(timer);
+  } catch {
+    throw new Error("reseau");
+  }
+  const corps = (await res.json().catch(() => null)) as { erreur?: unknown } | null;
+  if (!res.ok) {
+    const code = typeof corps?.erreur === "string" ? corps.erreur : "";
+    throw new Error(code || "ia_indisponible");
+  }
+  return lireIndices(corps);
 }
