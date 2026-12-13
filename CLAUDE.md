@@ -562,7 +562,14 @@ vigie-nc/
                      du territoire + nom de la commune, résultats hors territoire
                      retirés, doublons à 150 m fusionnés, 5 au plus ; le point se
                      pose et la carte zoome (PositionPicker `recentrer`).
-                     Composant app/org/[slug]/ChercherLieu.tsx
+                     Composant app/org/[slug]/ChercherLieu.tsx, avec « Placer
+                     avec une photo de l'endroit » : position GPS (EXIF) lue SUR
+                     LE TÉLÉPHONE par lib/exif-gps.ts (256 Ko du début du fichier,
+                     JPEG seulement, 0,0 refusé), refusée hors territoire ; la
+                     photo n'est envoyée nulle part ; nom de la rue par
+                     reversePlace. Prévu ensuite (Patrice, 13/12/2026) : sans
+                     position dans la photo, l'IA lit panneaux et enseignes et
+                     propose un lieu que l'agent confirme (espaces payants)
     territoire.ts    territoire officiel d'une commune ou province (étape 2d),
                      logique pure (tests/territoire.test.ts) : point dans le
                      territoire avec marge, emprise, lecture du GeoJSON, libellés

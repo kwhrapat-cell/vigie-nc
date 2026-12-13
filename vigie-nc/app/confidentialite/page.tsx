@@ -138,6 +138,12 @@ export default function ConfidentialitePage() {
           pour afficher le nom du lieu, même si tu ne publies rien. Ni l&apos;un ni l&apos;autre ne sait qui tu es.
         </p>
         <p>
+          Dans les espaces des communes et des entreprises, la case « Rue ou lieu » envoie le texte tapé à
+          OpenStreetMap (Nominatim) pour trouver l&apos;endroit. « Placer avec une photo » lit la position écrite
+          dans la photo <strong>sur l&apos;appareil</strong> : la photo n&apos;est envoyée nulle part ; seule la
+          position trouvée part à Nominatim pour afficher le nom de la rue.
+        </p>
+        <p>
           Si ta position est refusée ou introuvable, tu peux <strong>choisir ta zone sur la carte</strong>. Ce repère
           reste sur ton appareil ; comme la position, il est envoyé seulement au moment de la recherche des
           signalements autour, sans être enregistré. Il ne sert jamais à confirmer ni à déclarer terminé un

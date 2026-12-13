@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { EXIF_OCTETS_MAX, lirePositionPhoto, type PositionPhoto } from "@/lib/exif-gps";
 import { lireResultatsRue, urlRechercheRue, type LieuTrouve } from "@/lib/recherche-rue";
-import type { Territoire } from "@/lib/territoire";
+import { dansTerritoire, type Territoire } from "@/lib/territoire";
 import { CHAMP } from "../OrgEntete";
 
 /** Règle de Nominatim : une recherche par seconde au plus. */
@@ -15,13 +16,19 @@ const ECART_MIN_MS = 1100;
  * l'appui du bouton (pas pendant la frappe : interdit par Nominatim). Seul le
  * texte tapé part vers le service de cartes, comme « Trouver sur la carte »
  * de /pro.
+ *
+ * « Placer avec une photo » : la position GPS écrite dans la photo (EXIF)
+ * est lue SUR LE TÉLÉPHONE ; la photo n'est envoyée nulle part.
  */
 export function ChercherLieu({
   territoire,
   onChoisir,
+  onPhoto,
 }: {
   territoire: Territoire | null;
   onChoisir: (lieu: LieuTrouve) => void;
+  /** Position lue dans une photo (déjà vérifiée dans le territoire). */
+  onPhoto: (p: PositionPhoto) => void;
 }) {
   const [texte, setTexte] = useState("");
   const [occupe, setOccupe] = useState(false);
@@ -29,6 +36,8 @@ export function ChercherLieu({
   const [erreur, setErreur] = useState<string | null>(null);
   const [choisi, setChoisi] = useState<LieuTrouve | null>(null);
   const dernier = useRef(0);
+  const fichier = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<"lecture" | "posee" | "sans" | "dehors" | null>(null);
 
   const url = urlRechercheRue(texte, territoire);
   const ou = territoire ? (territoire.genre === "commune" ? `à ${territoire.nom}` : `en ${territoire.nom}`) : "en Calédonie";
@@ -61,7 +70,26 @@ export function ChercherLieu({
 
   function choisir(l: LieuTrouve) {
     setChoisi(l);
+    setPhoto(null);
     onChoisir(l);
+  }
+
+  async function lirePhoto(f: File | undefined) {
+    if (!f) return;
+    setPhoto("lecture");
+    setChoisi(null);
+    setResultats(null);
+    setErreur(null);
+    let p: PositionPhoto | null = null;
+    try {
+      p = lirePositionPhoto(await f.slice(0, EXIF_OCTETS_MAX).arrayBuffer());
+    } catch {
+      p = null;
+    }
+    if (!p) return setPhoto("sans");
+    if (territoire && !dansTerritoire(p.lat, p.lng, territoire.geo)) return setPhoto("dehors");
+    setPhoto("posee");
+    onPhoto(p);
   }
 
   return (
@@ -95,6 +123,41 @@ export function ChercherLieu({
           {occupe ? "Recherche…" : "Trouver"}
         </button>
       </form>
+
+      <input
+        ref={fichier}
+        type="file"
+        accept="image/jpeg,image/*"
+        className="hidden"
+        onChange={(e) => {
+          void lirePhoto(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => fichier.current?.click()}
+        disabled={photo === "lecture"}
+        className="mt-2 min-h-[44px] w-full rounded-lg border border-line px-3 text-[14px] text-lagoon disabled:opacity-50"
+      >
+        {photo === "lecture" ? "Lecture de la photo…" : "Placer avec une photo de l'endroit"}
+      </button>
+      {photo === "posee" && (
+        <p className="mt-2 text-[13px] text-mist-dim" role="status">
+          Point posé là où la photo a été prise. Vérifiez sur la carte et déplacez-le du doigt si besoin.
+        </p>
+      )}
+      {photo === "sans" && (
+        <p className="mt-2 text-[13.5px] text-mist-dim" role="status">
+          Cette photo ne contient pas sa position (certains téléphones la retirent, ou la localisation de
+          l&apos;appareil photo est coupée). Tapez la rue, ou touchez la carte.
+        </p>
+      )}
+      {photo === "dehors" && (
+        <p className="mt-2 text-[13.5px] text-danger" role="status">
+          Cette photo a été prise hors de votre territoire : aucun point posé.
+        </p>
+      )}
 
       {erreur && (
         <p className="mt-2 text-[13.5px] text-danger" role="alert">

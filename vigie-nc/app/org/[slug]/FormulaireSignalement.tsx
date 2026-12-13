@@ -12,6 +12,7 @@ import { libelleLieu, type LieuTrouve } from "@/lib/recherche-rue";
 import type { Territoire } from "@/lib/territoire";
 import { CHAMP } from "../OrgEntete";
 import { ChercherLieu } from "./ChercherLieu";
+import { reversePlace } from "@/lib/place";
 
 type TypePrive = (typeof SIGNALABLE_TYPES)[number];
 
@@ -48,6 +49,15 @@ export function FormulaireSignalement({
     setPosition({ lat: l.lat, lng: l.lng });
     setRecentrer((n) => n + 1);
     setLieu((avant) => (avant.trim() ? avant : libelleLieu(l).slice(0, SIG_LIEU_MAX)));
+  }
+
+  async function positionPhoto(p: { lat: number; lng: number }) {
+    setGps(null);
+    setPosition(p);
+    setRecentrer((n) => n + 1);
+    // Nom de la rue pour le champ « Lieu », s'il est vide (Nominatim, comme Signaler)
+    const nom = await reversePlace(p.lat, p.lng);
+    if (nom) setLieu((avant) => (avant.trim() ? avant : nom.slice(0, SIG_LIEU_MAX)));
   }
 
   async function maPosition() {
@@ -98,7 +108,7 @@ export function FormulaireSignalement({
         ))}
       </div>
 
-      <ChercherLieu territoire={territoire ?? null} onChoisir={lieuTrouve} />
+      <ChercherLieu onPhoto={positionPhoto} territoire={territoire ?? null} onChoisir={lieuTrouve} />
 
       <div className="mt-4 flex items-center justify-between gap-2">
         <p className="text-[14px] text-mist-dim">Position (touchez la carte)</p>
