@@ -556,6 +556,13 @@ vigie-nc/
                      (signInWithOtp / verifyOtp), mes organisations, création ;
                      signalements privés (lire, créer, statut, supprimer) ; membres
                      et invitations ; territoire (liste à la création, contour)
+    recherche-rue.ts « Rue ou lieu » des formulaires de /org (décision de Patrice
+                     du 13/12/2026, SANS IA) : recherche Nominatim au bouton
+                     « Trouver » (jamais pendant la frappe), limitée au rectangle
+                     du territoire + nom de la commune, résultats hors territoire
+                     retirés, doublons à 150 m fusionnés, 5 au plus ; le point se
+                     pose et la carte zoome (PositionPicker `recentrer`).
+                     Composant app/org/[slug]/ChercherLieu.tsx
     territoire.ts    territoire officiel d'une commune ou province (étape 2d),
                      logique pure (tests/territoire.test.ts) : point dans le
                      territoire avec marge, emprise, lecture du GeoJSON, libellés

@@ -18,6 +18,8 @@ const PIN_SVG = `<svg class="pick-pin" viewBox="0 0 34 44" aria-hidden="true">
  * Avec `radiusM` (écran Alertes), un cercle montre la zone couverte.
  * Avec `cadre` (Espace Pro, commune), la carte s'ouvre sur ce cercle,
  * tracé en pointillés, tant qu'aucun point n'est placé.
+ * `recentrer` (compteur) : à chaque changement, la carte se centre et zoome
+ * sur le repère (lieu trouvé par « Rue ou lieu » dans /org).
  */
 export function PositionPicker({
   value,
@@ -25,6 +27,7 @@ export function PositionPicker({
   onChange,
   radiusM,
   cadre,
+  recentrer,
   label = "Position du signalement",
 }: {
   value: LatLng | null;
@@ -32,6 +35,7 @@ export function PositionPicker({
   onChange: (p: LatLng) => void;
   radiusM?: number;
   cadre?: { centre: LatLng; rayonM: number } | null;
+  recentrer?: number;
   label?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -179,6 +183,17 @@ export function PositionPicker({
       map.panTo(ll);
     }
   }, [ready, value, radiusM, label]);
+
+  // Lieu trouvé par une recherche : centrer et zoomer sur le repère.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  useEffect(() => {
+    const map = mapRef.current;
+    const v = valueRef.current;
+    if (!ready || !map || !v || !recentrer) return;
+    map.setView([v.lat, v.lng], Math.max(map.getZoom(), 17));
+    centeredOnce.current = true;
+  }, [ready, recentrer]);
 
   // Nouveau rayon : la carte s'ajuste pour montrer tout le cercle.
   useEffect(() => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PositionPicker } from "@/components/PositionPicker";
 import { PrimaryButton, SecondaryButton, TypeTile } from "@/components/ui";
 import type { LatLng } from "@/lib/geo";
+import { libelleLieu, type LieuTrouve } from "@/lib/recherche-rue";
 import {
   ajouterJours,
   CHANTIER_JOURS_MAX,
@@ -20,6 +21,7 @@ import { dansTerritoire, type Territoire } from "@/lib/territoire";
 import { REPORT_TYPE_SHORT, SIGNALABLE_TYPES } from "@/lib/types";
 import { useGeolocation, type GeoPosition } from "@/lib/useGeolocation";
 import { CHAMP } from "../OrgEntete";
+import { ChercherLieu } from "./ChercherLieu";
 
 type TypePublic = (typeof SIGNALABLE_TYPES)[number];
 
@@ -44,6 +46,7 @@ export function FormulairePublication({
   const [type, setType] = useState<TypePublic | null>(null);
   const [position, setPosition] = useState<LatLng | null>(null);
   const [gps, setGps] = useState<GeoPosition | null>(null);
+  const [recentrer, setRecentrer] = useState(0);
   const [lieu, setLieu] = useState("");
   const [description, setDescription] = useState("");
   const [dureeH, setDureeH] = useState(24);
@@ -67,6 +70,13 @@ export function FormulairePublication({
   });
   const manqueFin = avecFin && !fin ? "Choisissez la date de fin du chantier." : null;
   const alerte = typeAlerte(type);
+
+  function lieuTrouve(l: LieuTrouve) {
+    setGps(null);
+    setPosition({ lat: l.lat, lng: l.lng });
+    setRecentrer((n) => n + 1);
+    setLieu((avant) => (avant.trim() ? avant : libelleLieu(l).slice(0, PUB_LIEU_MAX)));
+  }
 
   async function maPosition() {
     try {
@@ -126,6 +136,8 @@ export function FormulairePublication({
         ))}
       </div>
 
+      <ChercherLieu territoire={territoire} onChoisir={lieuTrouve} />
+
       <div className="mt-4 flex items-center justify-between gap-2">
         <p className="text-[14px] text-mist-dim">Position (touchez la carte)</p>
         <button
@@ -138,7 +150,7 @@ export function FormulairePublication({
         </button>
       </div>
       <div className="relative mt-2 h-[260px] overflow-hidden rounded-xl border border-line">
-        <PositionPicker value={position} gps={gps} onChange={setPosition} label="Position du point à publier" />
+        <PositionPicker value={position} gps={gps} recentrer={recentrer} onChange={setPosition} label="Position du point à publier" />
       </div>
       {position && !dedans && (
         <p className="mt-1 text-[13.5px] text-danger">Ce point est hors de votre territoire : déplacez-le.</p>

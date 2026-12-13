@@ -428,6 +428,7 @@ export default function EspaceOrganisationPage() {
             {formulaire && (
               <FormulaireSignalement
                 orgId={org.id}
+                territoire={territoire}
                 onAnnuler={() => setFormulaire(false)}
                 onCree={(s) => {
                   setFormulaire(false);
