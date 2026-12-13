@@ -74,6 +74,8 @@ vigie-nc/
                   + /api/itineraire (trajet favori : itinéraire OSRM depuis des positions
                     arrondies à ~100 m, session anonyme + trajet_itineraire_autoriser)
                   + /api/trajet (appelé par la base, pg_cron 5 min : point « avant départ »)
+                  + /api/org/lieu-photo (espaces /org : l'IA lit panneaux et enseignes
+                    d'une photo sans GPS, renvoie des noms ; migration 16)
                   + /api/analyser-photo (photo d'abord : photo DÉJÀ préparée sur le
                     téléphone + jeton de session ; ia_photo_autoriser puis analyserPhotoIa
                     de lib/ia.ts, 7 s au plus, 9 s côté téléphone ; rien n'est gardé)
@@ -567,9 +569,18 @@ vigie-nc/
                      LE TÉLÉPHONE par lib/exif-gps.ts (256 Ko du début du fichier,
                      JPEG seulement, 0,0 refusé), refusée hors territoire ; la
                      photo n'est envoyée nulle part ; nom de la rue par
-                     reversePlace. Prévu ensuite (Patrice, 13/12/2026) : sans
-                     position dans la photo, l'IA lit panneaux et enseignes et
-                     propose un lieu que l'agent confirme (espaces payants)
+                     reversePlace. Sans position dans la photo (Patrice,
+                     13/12/2026, espaces payants ou en essai) : bouton
+                     « Demander à l'IA de lire la photo » → copie réduite
+                     (base64PourAnalyse) → /api/org/lieu-photo (jeton du
+                     compte d'espace ; org_ia_lieu_autoriser, migration 16 :
+                     owner/admin/operator, abonnement valide, 10/h par compte,
+                     40/24 h par espace, ia_lieu_max_heure = 200 pour toute la
+                     base, interrupteur ia_photo ; trace org_ia_appels 48 h)
+                     → lireLieuPhotoIa (lib/ia.ts) renvoie des NOMS seulement
+                     (lib/lieu-photo.ts : jamais de coordonnées de l'IA, ni
+                     lien, ni téléphone) → cherchés sur Nominatim (3 au plus)
+                     → l'agent choisit (jamais posé tout seul)
     territoire.ts    territoire officiel d'une commune ou province (étape 2d),
                      logique pure (tests/territoire.test.ts) : point dans le
                      territoire avec marge, emprise, lecture du GeoJSON, libellés
@@ -1168,6 +1179,14 @@ android/           appli Android DE TEST (Kotlin, sans dépendance lourde) : le 
   (dernier jour payé, heure de Nouméa ; null + 'pilote' = sans limite),
   tout changement noté dans `org_abonnements_journal`. Relancer 15 après
   11 (11 recrée org_publications). Essais B1-B8 `essais-abonnement.sql`.
+  IA QUI LIT UNE PHOTO SANS GPS (migration 16, décision de Patrice du
+  13/12/2026) : `org_ia_lieu_autoriser(p_org)` (rôle `authenticated`,
+  compte d'espace, owner/admin/operator, `org_exiger_abonnement`) avant
+  chaque appel de `/api/org/lieu-photo` ; limites `lieu_ia_heure` (10 par
+  heure et par compte), `lieu_ia_jour` (40 par 24 h et par espace),
+  `ia_quota` (`org_ia_lieu_max_heure()`, clé `ia_lieu_max_heure`, 200) ;
+  coupée par `ia_photo` = `non` (`ia_coupee`). Trace privée `org_ia_appels`
+  (48 h). Essais L1-L8 `essais-ia-lieu.sql`.
 - Tester le SQL : la vérification GitHub le fait à chaque PR
   (`supabase/tests/shim-supabase.sql` puis `schema.sql` deux fois puis
   `essais.sql`, avec `PGOPTIONS='-c search_path=public,extensions'`).

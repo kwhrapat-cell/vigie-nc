@@ -141,7 +141,12 @@ export default function ConfidentialitePage() {
           Dans les espaces des communes et des entreprises, la case « Rue ou lieu » envoie le texte tapé à
           OpenStreetMap (Nominatim) pour trouver l&apos;endroit. « Placer avec une photo » lit la position écrite
           dans la photo <strong>sur l&apos;appareil</strong> : la photo n&apos;est envoyée nulle part ; seule la
-          position trouvée part à Nominatim pour afficher le nom de la rue.
+          position trouvée part à Nominatim pour afficher le nom de la rue. Si la photo ne contient pas sa
+          position, l&apos;agent peut demander à l&apos;IA (Claude, d&apos;Anthropic) de lire les panneaux et
+          enseignes : une copie réduite de la photo, sans position ni date, est alors envoyée à notre serveur puis à
+          l&apos;IA, qui renvoie seulement des noms de rues ou de lieux, cherchés ensuite sur Nominatim. Ni la photo
+          ni la réponse ne sont gardées ; la base note seulement l&apos;heure de la demande et le compte de
+          l&apos;agent pendant 48 heures, pour limiter le nombre de lectures.
         </p>
         <p>
           Si ta position est refusée ou introuvable, tu peux <strong>choisir ta zone sur la carte</strong>. Ce repère

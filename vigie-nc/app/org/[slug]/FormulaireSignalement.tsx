@@ -108,7 +108,7 @@ export function FormulaireSignalement({
         ))}
       </div>
 
-      <ChercherLieu onPhoto={positionPhoto} territoire={territoire ?? null} onChoisir={lieuTrouve} />
+      <ChercherLieu orgId={orgId} onPhoto={positionPhoto} territoire={territoire ?? null} onChoisir={lieuTrouve} />
 
       <div className="mt-4 flex items-center justify-between gap-2">
         <p className="text-[14px] text-mist-dim">Position (touchez la carte)</p>
