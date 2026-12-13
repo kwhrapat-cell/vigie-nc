@@ -27,6 +27,7 @@ export function FormulaireAnnonce({
   abonnes,
   onPublie,
   onAnnuler,
+  texteInitial,
 }: {
   orgId: string;
   nomOrg: string;
@@ -34,9 +35,11 @@ export function FormulaireAnnonce({
   abonnes: number | null;
   onPublie: (notifiee: boolean) => void;
   onAnnuler: () => void;
+  /** Proposition du Rapport du territoire, que l'agent relit avant de publier. */
+  texteInitial?: string;
 }) {
   const [niveau, setNiveau] = useState<Niveau | null>(null);
-  const [texte, setTexte] = useState("");
+  const [texte, setTexte] = useState(texteInitial ?? "");
   const [dureeH, setDureeH] = useState(6);
   const [notifier, setNotifier] = useState(false);
   const [occupe, setOccupe] = useState(false);

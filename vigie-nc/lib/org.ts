@@ -143,6 +143,10 @@ const MESSAGES: Record<string, string> = {
   ia_coupee: "La lecture des photos par l'IA est arrêtée pour le moment. Tapez la rue, ou touchez la carte.",
   ia_non_configuree: "La lecture des photos par l'IA n'est pas disponible. Tapez la rue, ou touchez la carte.",
   ia_indisponible: "L'IA n'a pas pu lire la photo. Réessayez, ou tapez la rue.",
+  formule_pro_requise:
+    "Le Rapport du territoire fait partie de la formule Pro. Écrivez à l'équipe Vigie NC pour changer de formule.",
+  rapport_en_cours: "Un rapport est déjà en cours de rédaction : patientez une minute.",
+  trop_de_rapports: "Limite atteinte : 10 rapports par 24 heures. Réessayez plus tard.",
 };
 
 /**
@@ -174,6 +178,9 @@ export function codeErreurOrg(err: unknown): string {
     "ia_quota",
     "ia_coupee",
     "ia_non_configuree",
+    "formule_pro_requise",
+    "rapport_en_cours",
+    "trop_de_rapports",
     "acces_refuse",
     "compte_requis",
     "creation_reservee",
